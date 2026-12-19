@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Mulish } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/cart/CartProvider";
+import { SiteLogoReveal } from "@/components/store/SiteLogoReveal";
 import { getPublicSettings } from "@/lib/store";
 import { BRAND_DEFAULTS, getSiteOrigin } from "@/lib/defaults";
 import type { StoreSettingsDTO } from "@/lib/types";
@@ -64,6 +65,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className={`${cormorant.variable} ${mulish.variable}`}>
       <body className="min-h-screen bg-[#FBF3E8] text-[#3B1C22] antialiased selection:bg-[#7B1E3A] selection:text-[#FBF3E8]">
+        <SiteLogoReveal />
         <CartProvider initialSettings={initialSettings}>{children}</CartProvider>
       </body>
     </html>

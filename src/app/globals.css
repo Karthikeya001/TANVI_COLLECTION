@@ -169,3 +169,134 @@ textarea:focus-visible {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--burg);
 }
+
+/* Tanvi Collections intro logo reveal (user drop-in) */
+@property --a {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: -2deg;
+}
+
+@property --p {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: -12%;
+}
+
+.tl {
+  position: relative;
+  width: min(92vw, 76vh, 720px);
+  aspect-ratio: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tl div,
+.tl img,
+.tl svg {
+  position: absolute;
+  pointer-events: none;
+}
+
+.tl-splash {
+  left: -10%;
+  top: -10%;
+  width: 120%;
+  height: 120%;
+  opacity: 0;
+}
+
+.tl-box {
+  inset: 7%;
+}
+
+.tl-lay {
+  inset: 0;
+}
+
+.tl-lay img {
+  will-change: transform, opacity;
+}
+
+.tl-lay .wr {
+  -webkit-mask-image: linear-gradient(90deg, #000 var(--p), transparent calc(var(--p) + 12%));
+  mask-image: linear-gradient(90deg, #000 var(--p), transparent calc(var(--p) + 12%));
+}
+
+.tl-lay .rn {
+  filter: drop-shadow(0 0 3px rgba(240, 200, 100, 0.55));
+  -webkit-mask-image: conic-gradient(from 0deg, #000 var(--a), transparent calc(var(--a) + 0.6deg));
+  mask-image: conic-gradient(from 0deg, #000 var(--a), transparent calc(var(--a) + 0.6deg));
+}
+
+.tl-svg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tl-head {
+  inset: 0;
+  opacity: 0;
+}
+
+.tl-hg,
+.tl-pen {
+  width: 7%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    circle,
+    #fffbe6 0,
+    #ffe9a0 18%,
+    rgba(240, 200, 100, 0.55) 40%,
+    transparent 70%
+  );
+}
+
+.tl-hg {
+  left: 50%;
+  top: calc(50% - 47.65%);
+}
+
+.tl-pen {
+  width: 5%;
+  opacity: 0;
+  top: 52%;
+  left: 10%;
+}
+
+.tl-sheen {
+  inset: 0;
+  clip-path: circle(46%);
+  opacity: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 38%,
+    rgba(255, 247, 215, 0.85) 50%,
+    transparent 62%
+  );
+  background-size: 280% 100%;
+  background-position: 130% 0;
+}
+
+.tl-star {
+  left: 50%;
+  top: 50%;
+  width: 13%;
+  aspect-ratio: 1;
+  margin: -6.5% 0 0 -6.5%;
+  opacity: 0;
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-sheen,
+  .tl-head,
+  .tl-pen,
+  .tl-star {
+    display: none;
+  }
+}
