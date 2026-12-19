@@ -7,7 +7,13 @@ import type { SareeDTO } from "@/lib/types";
 import { useCart } from "@/components/cart/CartProvider";
 import { formatINR } from "@/lib/whatsapp";
 
-export function SareeCard({ saree }: { saree: SareeDTO }) {
+export function SareeCard({
+  saree,
+  mobileCols = 2,
+}: {
+  saree: SareeDTO;
+  mobileCols?: 1 | 2;
+}) {
   const { addItem, savedIds, toggleSaved, settings } = useCart();
 
   const frontImg =
@@ -45,124 +51,154 @@ export function SareeCard({ saree }: { saree: SareeDTO }) {
     );
   };
 
+  const isCompactTwoCol = mobileCols === 2;
+
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] shadow-[0_14px_34px_rgba(59,28,34,0.08)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_48px_rgba(123,30,58,0.16)]">
-      {/* Image Showcase */}
+    <article className="m-card-shadow m-hover-card group flex flex-col overflow-hidden rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] sm:shadow-[0_14px_34px_rgba(59,28,34,0.08)]">
+      {/* Image Showcase: 4/5 on mobile, 3/4 on desktop */}
       <Link
         href={`/saree/${saree.slug}`}
-        className="tanvi-niche relative block aspect-[3/4] overflow-hidden p-2"
+        aria-label={`Inspect ${saree.title}`}
+        className="tanvi-niche relative block aspect-[4/5] overflow-hidden p-1.5 sm:aspect-[3/4] sm:p-2"
       >
         <div className="relative h-full w-full overflow-hidden rounded-xl bg-[#F4E4D8]">
           <img
             src={frontImg}
-            alt={saree.title}
+            alt={`Front Drape - ${saree.title}`}
             className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.03]"
           />
           {backImg && (
             <img
               src={backImg}
-              alt={`${saree.title} back view`}
-              className="absolute inset-0 h-full w-full object-cover object-top opacity-0 transition duration-500 group-hover:opacity-100"
+              alt={`Back Drape - ${saree.title}`}
+              className="absolute inset-0 hidden h-full w-full object-cover object-top opacity-0 transition duration-500 group-hover:opacity-100 sm:block"
             />
           )}
 
           {/* Top Left Realism Badges */}
-          <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
+          <div className="absolute left-2 top-2 flex flex-wrap gap-1 sm:left-2.5 sm:top-2.5 sm:gap-1.5">
             {hasSpin && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#3B1C22]/85 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FBF3E8] backdrop-blur-sm">
-                <RotateCw className="h-3 w-3 text-[#D1AE6E]" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#3B1C22]/85 px-2 py-0.5 text-[11px] font-bold text-[#FBF3E8] backdrop-blur-sm sm:px-2.5 sm:py-1">
+                <RotateCw className="h-3 w-3 text-[#D1AE6E]" aria-hidden="true" />
                 360°
               </span>
             )}
             {hasVideo && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#7B1E3A]/90 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FBF3E8] backdrop-blur-sm">
-                <Play className="h-3 w-3 fill-current" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#7B1E3A]/90 px-2 py-0.5 text-[11px] font-bold text-[#FBF3E8] backdrop-blur-sm sm:px-2.5 sm:py-1">
+                <Play className="h-3 w-3 fill-current" aria-hidden="true" />
                 Video
               </span>
             )}
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#FBF3E8]/92 px-2.5 py-1 text-[11px] font-bold text-[#3B1C22] shadow-sm">
-              <Layers className="h-3 w-3 text-[#A8864A]" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FBF3E8]/92 px-2 py-0.5 text-[11px] font-bold text-[#3B1C22] shadow-sm sm:px-2.5 sm:py-1">
+              <Layers className="h-3 w-3 text-[#7D602B]" aria-hidden="true" />
               {angleCount} Looks
             </span>
           </div>
 
-          {/* Wishlist Heart */}
+          {/* Wishlist Heart: 40x40 visual button inside 44x44 tap target */}
           <button
             type="button"
             onClick={(e) => {
               e.preventDefault();
               toggleSaved(saree.id);
             }}
-            aria-label={isSaved ? "Remove from saved" : "Save saree"}
-            className="absolute right-2.5 top-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-[#FBF3E8]/92 text-[#7B1E3A] shadow-md transition hover:scale-105"
+            aria-label={isSaved ? `Remove ${saree.title} from saved` : `Save ${saree.title}`}
+            className="m-tap absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center rounded-full sm:right-2 sm:top-2"
           >
-            <Heart
-              className={`h-5 w-5 ${isSaved ? "fill-[#7B1E3A] text-[#7B1E3A]" : ""}`}
-            />
+            <span
+              className={`flex h-10 w-10 items-center justify-center rounded-full shadow-sm transition-colors ${
+                isSaved
+                  ? "bg-[#7B1E3A] text-[#FBF3E8]"
+                  : "bg-white/90 text-[#7B1E3A]"
+              }`}
+            >
+              <Heart
+                className={`h-5 w-5 ${isSaved ? "fill-current" : ""}`}
+                aria-hidden="true"
+              />
+            </span>
           </button>
 
           {/* Stock Badge */}
           {!saree.inStock && (
-            <div className="absolute inset-x-0 bottom-0 bg-[#3B1C22]/85 py-2 text-center text-xs font-bold uppercase tracking-widest text-[#FBF3E8]">
-              Sold Out • Ask for Restock
+            <div className="absolute inset-x-0 bottom-0 bg-[#3B1C22]/88 py-1.5 text-center text-[11px] font-bold text-[#FBF3E8]">
+              Sold Out · Ask for Restock
             </div>
           )}
         </div>
       </Link>
 
-      {/* Card Body — Big, Clear & Easy to Read */}
-      <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+      {/* Card Body — Ordered: Category -> Title -> Fabric -> Price -> SKU -> Buttons */}
+      <div className="flex flex-1 flex-col justify-between p-3 sm:p-5">
         <div>
-          <div className="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#A8864A]">
-            <span className="truncate">{saree.collection?.name || saree.fabric}</span>
-            <span className="shrink-0 text-[#7A5C5F]">{saree.sku}</span>
-          </div>
+          <p className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-[#7D602B] sm:text-xs">
+            {saree.collection?.name || saree.fabric}
+          </p>
 
           <Link href={`/saree/${saree.slug}`}>
-            <h3 className="font-serif-tanvi mt-1.5 text-2xl font-semibold leading-snug text-[#3B1C22] transition group-hover:text-[#7B1E3A]">
+            <h3
+              className={`font-serif-tanvi mt-1 font-semibold leading-snug text-[#3B1C22] transition group-hover:text-[#7B1E3A] sm:mt-1.5 sm:text-2xl ${
+                isCompactTwoCol ? "line-clamp-2 text-[17px]" : "line-clamp-2 text-xl"
+              }`}
+            >
               {saree.title}
             </h3>
           </Link>
 
-          <p className="mt-1.5 text-sm font-medium text-[#7A5C5F]">
-            {saree.fabric} • {saree.lengthMeters}m + {saree.blouseMeters}m Blouse
+          <p className="mt-1 line-clamp-1 text-[12px] font-medium text-[#5F4347] sm:mt-1.5 sm:text-sm">
+            {saree.fabric}, {saree.lengthMeters}m + {saree.blouseMeters}m Blouse
           </p>
         </div>
 
-        <div className="mt-4">
-          <div className="flex flex-wrap items-baseline gap-2.5">
-            <span className="text-2xl font-extrabold text-[#7B1E3A]">
+        <div className="mt-3 sm:mt-4">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums">
+            <span className="text-lg font-extrabold text-[#7B1E3A] sm:text-2xl">
               {formatINR(saree.price, settings.currencySymbol)}
             </span>
             {saree.originalPrice && saree.originalPrice > saree.price && (
               <>
-                <span className="text-base font-medium text-[#7A5C5F] line-through">
+                <span className="text-xs font-medium text-[#5F4347] line-through sm:text-base">
                   {formatINR(saree.originalPrice, settings.currencySymbol)}
                 </span>
-                <span className="rounded-full bg-[#EAF6EE] px-2.5 py-0.5 text-xs font-extrabold text-[#187A43]">
+                <span className="rounded-full bg-[#EAF6EE] px-2 py-0.5 text-[11px] font-extrabold text-[#145A32] sm:px-2.5 sm:text-xs">
                   {discountPct}% OFF
                 </span>
               </>
             )}
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <Link
-              href={`/saree/${saree.slug}`}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-full border border-[#7B1E3A] bg-[#FBF3E8] px-3 text-sm font-bold text-[#7B1E3A] transition hover:bg-[#F3E0D6]"
-            >
-              <Eye className="h-4 w-4" />
-              <span>See All Looks</span>
-            </Link>
+          <p className="mt-0.5 text-[11px] font-semibold text-[#5F4347] sm:text-xs">
+            SKU {saree.sku}
+          </p>
 
+          {/* Buttons: 2-col compact (Add to Bag primary + See All Looks link) vs 1-col / desktop side-by-side */}
+          <div
+            className={`mt-3 sm:mt-4 sm:grid sm:grid-cols-2 sm:gap-2.5 ${
+              isCompactTwoCol ? "flex flex-col gap-1" : "grid grid-cols-2 gap-2.5"
+            }`}
+          >
             <button
               type="button"
               onClick={handleAddToCart}
-              className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-full bg-[#7B1E3A] px-3 text-sm font-bold text-[#FBF3E8] shadow-sm transition hover:bg-[#5A0F26]"
+              className={`m-tap inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#7B1E3A] px-3 text-[14px] font-bold text-[#FBF3E8] hover:bg-[#5A0F26] sm:order-2 sm:min-h-[46px] ${
+                isCompactTwoCol ? "w-full" : "order-2"
+              }`}
             >
-              <ShoppingBag className="h-4 w-4" />
+              <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Add to Bag</span>
             </button>
+
+            <Link
+              href={`/saree/${saree.slug}`}
+              className={`m-tap inline-flex min-h-[44px] items-center justify-center gap-1.5 text-[13px] font-bold text-[#7B1E3A] sm:order-1 sm:min-h-[46px] sm:rounded-full sm:border sm:border-[#7B1E3A] sm:bg-[#FBF3E8] sm:px-3 sm:text-sm sm:hover:bg-[#F3E0D6] ${
+                isCompactTwoCol
+                  ? "w-full underline underline-offset-4 sm:no-underline"
+                  : "order-1 rounded-full border border-[#7B1E3A] bg-[#FBF3E8] px-3 text-sm hover:bg-[#F3E0D6]"
+              }`}
+            >
+              <Eye className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
+              <span>See All Looks</span>
+            </Link>
           </div>
         </div>
       </div>

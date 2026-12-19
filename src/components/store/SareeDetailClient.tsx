@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
   Heart,
   HelpCircle,
   MessageCircle,
@@ -13,7 +14,6 @@ import {
   Share2,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
 } from "lucide-react";
 import type { SareeDTO } from "@/lib/types";
 import { RealismViewer } from "./RealismViewer";
@@ -34,11 +34,37 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
   } = useCart();
 
   const [copiedShare, setCopiedShare] = useState(false);
+  const [descExpanded, setDescExpanded] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    [CUSTOMER_QUESTION_GROUPS[0]?.category || "Blouse & Tailoring"]: true,
+  });
+  const [showStickyBar, setShowStickyBar] = useState(false);
+  const [isTextareaFocused, setIsTextareaFocused] = useState(false);
+  const [lightboxTriggerIdx, setLightboxTriggerIdx] = useState<number | null>(null);
+  const [carouselDotIdx, setCarouselDotIdx] = useState(0);
+
+  const primaryCtaRef = useRef<HTMLDivElement | null>(null);
+  const angleCarouselRef = useRef<HTMLDivElement | null>(null);
 
   // Track view once per visit
   useEffect(() => {
     fetch(`/api/sarees/${saree.id}?trackView=1`).catch(() => {});
   }, [saree.id]);
+
+  // Show Sticky Bottom Purchase Bar only after scrolling past main CTAs
+  useEffect(() => {
+    const el = primaryCtaRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        // Show sticky bar once the primary CTAs have scrolled above the viewport
+        setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < 120);
+      },
+      { threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const frontImg =
     saree.media.find((m) => m.slot === "FRONT")?.url ||
@@ -99,19 +125,35 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
     }
   };
 
+  const toggleGroup = (category: string) => {
+    setOpenGroups((prev) => ({ ...prev, [category]: !prev[category] }));
+  };
+
   const angleCards = saree.media.filter(
     (m) => m.mediaType === "IMAGE" && m.slot !== "SPIN_GIF"
   );
 
+  const isLongDesc = (saree.description || "").length > 160;
+
+  const handleAngleScroll = () => {
+    const el = angleCarouselRef.current;
+    if (!el || angleCards.length === 0) return;
+    const itemWidth = el.scrollWidth / angleCards.length;
+    if (itemWidth > 0) {
+      const idx = Math.round(el.scrollLeft / itemWidth);
+      setCarouselDotIdx(Math.max(0, Math.min(angleCards.length - 1, idx)));
+    }
+  };
+
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-20 pt-5 sm:px-6">
-      {/* Top Breadcrumb Bar */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-7xl px-4 pb-8 pt-3 sm:px-6 sm:pb-20 sm:pt-5">
+      {/* Desktop Top Breadcrumb Bar (Mobile uses overlaid Back/Share/Save on image) */}
+      <div className="mb-5 hidden flex-wrap items-center justify-between gap-3 sm:flex">
         <Link
           href="/collections"
-          className="inline-flex items-center gap-2 rounded-full border border-[#A8864A]/45 bg-[#FFFAF3] px-4 py-2 text-sm font-bold text-[#3B1C22] transition hover:bg-[#F3E0D6]"
+          className="m-tap inline-flex items-center gap-2 rounded-full border border-[#A8864A]/45 bg-[#FFFAF3] px-4 py-2 text-sm font-bold text-[#3B1C22] transition hover:bg-[#F3E0D6]"
         >
-          <ArrowLeft className="h-4 w-4 text-[#7B1E3A]" />
+          <ArrowLeft className="h-4 w-4 text-[#7B1E3A]" aria-hidden="true" />
           <span>Back to All Collections</span>
         </Link>
 
@@ -119,297 +161,453 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#A8864A]/45 bg-[#FFFAF3] px-4 py-2 text-sm font-bold text-[#3B1C22] transition hover:bg-[#F3E0D6]"
+            className="m-tap inline-flex items-center gap-1.5 rounded-full border border-[#A8864A]/45 bg-[#FFFAF3] px-4 py-2 text-sm font-bold text-[#3B1C22] transition hover:bg-[#F3E0D6]"
           >
-            <Share2 className="h-4 w-4 text-[#7B1E3A]" />
+            <Share2 className="h-4 w-4 text-[#7B1E3A]" aria-hidden="true" />
             <span>{copiedShare ? "Link Copied!" : "Share"}</span>
           </button>
           <button
             type="button"
             onClick={() => toggleSaved(saree.id)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#A8864A]/45 bg-[#FFFAF3] px-4 py-2 text-sm font-bold text-[#7B1E3A] transition hover:bg-[#F3E0D6]"
+            className="m-tap inline-flex items-center gap-1.5 rounded-full border border-[#A8864A]/45 bg-[#FFFAF3] px-4 py-2 text-sm font-bold text-[#7B1E3A] transition hover:bg-[#F3E0D6]"
           >
-            <Heart className={`h-4 w-4 ${isSaved ? "fill-[#7B1E3A]" : ""}`} />
+            <Heart
+              className={`h-4 w-4 ${isSaved ? "fill-[#7B1E3A]" : ""}`}
+              aria-hidden="true"
+            />
             <span>{isSaved ? "Saved" : "Save"}</span>
           </button>
         </div>
       </div>
 
       {/* Main 2-Column Sticky Detail Layout */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-8">
         {/* Left: Realism Studio */}
         <div className="lg:sticky lg:top-24 lg:col-span-6">
-          <RealismViewer title={saree.title} media={saree.media} />
+          <RealismViewer
+            title={saree.title}
+            media={saree.media}
+            isSaved={isSaved}
+            onToggleSave={() => toggleSaved(saree.id)}
+            onShare={handleShare}
+            copiedShare={copiedShare}
+            lightboxIdxExternal={lightboxTriggerIdx}
+            onCloseLightboxExternal={() => setLightboxTriggerIdx(null)}
+          />
         </div>
 
-        {/* Right: Specs, Measurements, Questions & 1-Click Actions */}
+        {/* Right: Product Info, Measurements & Questions */}
         <div className="space-y-6 lg:col-span-6">
-          <div className="rounded-2xl border border-[#A8864A]/40 bg-[#FFFAF3] p-5 shadow-sm sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#A8864A]">
-                {saree.collection?.name || "Tanvi Collection"} • SKU {saree.sku}
-              </span>
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-extrabold ${
-                  saree.inStock
-                    ? "bg-[#EAF6EE] text-[#187A43]"
-                    : "bg-[#F3E0D6] text-[#7B1E3A]"
-                }`}
-              >
-                {saree.inStock ? "Ready in Stock" : "Made to Order / Ask"}
-              </span>
-            </div>
+          {/* Product Info Block */}
+          <div className="rounded-2xl border border-[#A8864A]/40 bg-[#FFFAF3] p-4 shadow-sm sm:p-6">
+            <p className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-[#7D602B] sm:text-xs">
+              {saree.collection?.name || "Tanvi Collection"}
+            </p>
 
-            <h1 className="font-serif-tanvi mt-2 text-3xl font-semibold leading-tight text-[#3B1C22] sm:text-4xl">
+            <h1 className="m-balance font-serif-tanvi mt-1.5 text-[25px] font-semibold leading-tight text-[#3B1C22] sm:mt-2 sm:text-4xl">
               {saree.title}
             </h1>
 
-            {/* Pricing */}
-            <div className="mt-4 flex flex-wrap items-baseline gap-3">
-              <span className="text-3xl font-extrabold text-[#7B1E3A] sm:text-4xl">
+            {/* SKU + Stock Pill */}
+            <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+              <span className="text-xs font-bold text-[#5F4347]">
+                SKU {saree.sku}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-extrabold ${
+                  saree.inStock
+                    ? "bg-[#EAF6EE] text-[#145A32]"
+                    : "bg-[#F3E0D6] text-[#7B1E3A]"
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    saree.inStock ? "bg-[#187A43]" : "bg-[#7B1E3A]"
+                  }`}
+                />
+                {saree.inStock ? "Ready in Stock" : "Made to Order"}
+              </span>
+            </div>
+
+            {/* Price Row on One Line */}
+            <div className="mt-3.5 flex flex-wrap items-baseline gap-2.5 tabular-nums sm:mt-4 sm:gap-3">
+              <span className="text-2xl font-extrabold text-[#7B1E3A] sm:text-4xl">
                 {formatINR(saree.price, settings.currencySymbol)}
               </span>
               {saree.originalPrice && saree.originalPrice > saree.price && (
                 <>
-                  <span className="text-xl font-medium text-[#7A5C5F] line-through">
+                  <span className="text-base font-medium text-[#5F4347] line-through sm:text-xl">
                     {formatINR(saree.originalPrice, settings.currencySymbol)}
                   </span>
-                  <span className="rounded-full bg-[#EAF6EE] px-3 py-1 text-sm font-extrabold text-[#187A43]">
+                  <span className="rounded-full bg-[#EAF6EE] px-2.5 py-0.5 text-xs font-extrabold text-[#145A32] sm:px-3 sm:py-1 sm:text-sm">
                     Save {discountPct}%
                   </span>
                 </>
               )}
             </div>
 
-            <p className="mt-4 text-base leading-relaxed text-[#4D2A30]">
-              {saree.description}
-            </p>
+            {/* Description with Read More on Mobile */}
+            <div className="mt-3.5 sm:mt-4">
+              <p
+                className={`text-[14.5px] leading-[1.55] text-[#4D2A30] sm:text-base sm:leading-relaxed ${
+                  !descExpanded ? "line-clamp-4 sm:line-clamp-none" : ""
+                }`}
+              >
+                {saree.description}
+              </p>
+              {isLongDesc && (
+                <button
+                  type="button"
+                  onClick={() => setDescExpanded((v) => !v)}
+                  className="mt-1 min-h-[36px] text-xs font-bold text-[#7B1E3A] underline underline-offset-4 sm:hidden"
+                >
+                  {descExpanded ? "Show less" : "Read more"}
+                </button>
+              )}
+            </div>
 
-            {/* Primary Dual CTAs */}
-            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {/* Single Primary CTA Pair (WhatsApp Primary Green on Mobile) */}
+            <div
+              ref={primaryCtaRef}
+              className="mt-5 grid grid-cols-1 gap-2.5 sm:mt-6 sm:grid-cols-2 sm:gap-3"
+            >
               <button
                 type="button"
-                onClick={() => addItem(cartItemPayload, true)}
-                className="inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border-2 border-[#7B1E3A] bg-[#FBF3E8] px-5 text-base font-extrabold text-[#7B1E3A] transition hover:bg-[#F3E0D6]"
+                onClick={handleDirectWhatsApp}
+                className="m-tap inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#187A43] px-5 text-[15px] font-extrabold text-white shadow-sm hover:bg-[#136336] sm:order-2 sm:min-h-[54px] sm:text-base"
               >
-                <ShoppingBag className="h-5 w-5" />
-                <span>Add to Saree Bag</span>
+                <MessageCircle className="h-5 w-5" aria-hidden="true" />
+                <span>1-Click Order on WhatsApp</span>
               </button>
 
               <button
                 type="button"
-                onClick={handleDirectWhatsApp}
-                className="inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full bg-[#187A43] px-5 text-base font-extrabold text-white shadow-md transition hover:bg-[#136336]"
+                onClick={() => addItem(cartItemPayload, true)}
+                className="m-tap inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border-2 border-[#7B1E3A] bg-[#FBF3E8] px-5 text-[15px] font-extrabold text-[#7B1E3A] hover:bg-[#F3E0D6] sm:order-1 sm:min-h-[54px] sm:text-base"
               >
-                <MessageCircle className="h-5 w-5" />
-                <span>1-Click Order on WhatsApp</span>
+                <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+                <span>Add to Saree Bag</span>
               </button>
             </div>
           </div>
 
-          {/* BIG Clear Measurements & Fabric Blueprint */}
-          <div className="rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] p-5 shadow-sm sm:p-6">
+          {/* Measurements & Fabric Blueprint */}
+          <div className="rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] p-4 shadow-sm sm:p-6">
             <div className="flex items-center gap-2 text-[#7B1E3A]">
-              <Ruler className="h-5 w-5 text-[#A8864A]" />
-              <h2 className="font-serif-tanvi text-2xl font-semibold sm:text-3xl">
-                Full Measurements &amp; Fabric Details
+              <Ruler className="h-5 w-5 text-[#7D602B]" aria-hidden="true" />
+              <h2 className="font-serif-tanvi text-[22px] font-semibold sm:text-3xl">
+                Measurements &amp; Fabric Details
               </h2>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-3">
-              <div className="rounded-xl border border-[#A8864A]/35 bg-[#FBF3E8] p-3.5 text-center">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#7A5C5F]">
-                  Saree Length
-                </p>
-                <p className="mt-1 font-serif-tanvi text-3xl font-bold text-[#7B1E3A]">
-                  {saree.lengthMeters} m
-                </p>
-                <p className="text-xs font-semibold text-[#A8864A]">
-                  ({Math.round(Number(saree.lengthMeters) * 39.37)} inches)
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#A8864A]/35 bg-[#FBF3E8] p-3.5 text-center">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#7A5C5F]">
-                  Saree Width
-                </p>
-                <p className="mt-1 font-serif-tanvi text-3xl font-bold text-[#7B1E3A]">
-                  {saree.widthMeters} m
-                </p>
-                <p className="text-xs font-semibold text-[#A8864A]">
-                  ({Math.round(Number(saree.widthMeters) * 39.37)} inches)
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#A8864A]/35 bg-[#FBF3E8] p-3.5 text-center">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#7A5C5F]">
-                  Blouse Piece
-                </p>
-                <p className="mt-1 font-serif-tanvi text-3xl font-bold text-[#7B1E3A]">
-                  {saree.blouseMeters} m
-                </p>
-                <p className="text-xs font-semibold text-[#A8864A]">
-                  ({Math.round(Number(saree.blouseMeters) * 39.37)} inches)
-                </p>
-              </div>
+            <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3">
+              {[
+                { label: "Length", value: saree.lengthMeters },
+                { label: "Width", value: saree.widthMeters },
+                { label: "Blouse", value: saree.blouseMeters },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="flex flex-col items-center justify-center rounded-xl border border-[#A8864A]/35 bg-[#FBF3E8] px-2 py-3 text-center sm:p-3.5"
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#5F4347] sm:text-xs">
+                    {stat.label}
+                  </p>
+                  <p className="mt-1 whitespace-nowrap font-serif-tanvi text-[21px] font-bold leading-none tabular-nums text-[#7B1E3A] sm:text-3xl">
+                    {stat.value} m
+                  </p>
+                  <p className="mt-1 text-xs font-semibold tabular-nums text-[#7D602B]">
+                    {Math.round(Number(stat.value) * 39.37)} in
+                  </p>
+                </div>
+              ))}
             </div>
 
-            <dl className="mt-4 divide-y divide-[#A8864A]/20 text-sm sm:text-base">
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="font-bold text-[#7A5C5F]">Fabric</dt>
+            {/* Detail List: short rows inline, long values stacked on mobile */}
+            <dl className="mt-4 divide-y divide-[#A8864A]/20 text-[14px] sm:text-base">
+              <div className="flex items-baseline justify-between gap-4 py-3">
+                <dt className="shrink-0 font-bold text-[#5F4347]">Fabric</dt>
                 <dd className="text-right font-bold text-[#3B1C22]">{saree.fabric}</dd>
               </div>
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="font-bold text-[#7A5C5F]">Border &amp; Zari Work</dt>
-                <dd className="text-right font-bold text-[#3B1C22]">{saree.zariWork}</dd>
+              <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <dt className="shrink-0 font-bold text-[#5F4347]">
+                  Border &amp; Zari Work
+                </dt>
+                <dd className="font-bold text-[#3B1C22] sm:text-right">
+                  {saree.zariWork}
+                </dd>
               </div>
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="font-bold text-[#7A5C5F]">Blouse Included</dt>
-                <dd className="text-right font-bold text-[#3B1C22]">{saree.blouseNote}</dd>
+              <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <dt className="shrink-0 font-bold text-[#5F4347]">Blouse Included</dt>
+                <dd className="font-bold text-[#3B1C22] sm:text-right">
+                  {saree.blouseNote}
+                </dd>
               </div>
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="font-bold text-[#7A5C5F]">Approx. Weight</dt>
-                <dd className="text-right font-bold text-[#3B1C22]">{saree.weightGrams} g</dd>
+              <div className="flex items-baseline justify-between gap-4 py-3">
+                <dt className="shrink-0 font-bold text-[#5F4347]">Approx. Weight</dt>
+                <dd className="text-right font-bold tabular-nums text-[#3B1C22]">
+                  {saree.weightGrams} g
+                </dd>
               </div>
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="font-bold text-[#7A5C5F]">Wash Care</dt>
-                <dd className="text-right font-bold text-[#3B1C22]">{saree.careInstructions}</dd>
+              <div className="flex items-baseline justify-between gap-4 py-3">
+                <dt className="shrink-0 font-bold text-[#5F4347]">Wash Care</dt>
+                <dd className="text-right font-bold text-[#3B1C22]">
+                  {saree.careInstructions}
+                </dd>
               </div>
             </dl>
           </div>
 
-          {/* Ask More Questions — Guided Customer Suggestions */}
-          <div className="rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] p-5 shadow-sm sm:p-6">
+          {/* Ask More Questions — Collapsible Accordion Groups */}
+          <div className="rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] p-4 shadow-sm sm:p-6">
             <div className="flex items-center gap-2 text-[#7B1E3A]">
-              <HelpCircle className="h-5 w-5 text-[#A8864A]" />
-              <h2 className="font-serif-tanvi text-2xl font-semibold sm:text-3xl">
+              <HelpCircle className="h-5 w-5 text-[#7D602B]" aria-hidden="true" />
+              <h2 className="font-serif-tanvi text-[22px] font-semibold sm:text-3xl">
                 Ask More Questions Before Buying
               </h2>
             </div>
-            <p className="mt-1.5 text-sm text-[#7A5C5F] sm:text-base">
-              Tap any common customer question below (or write your own), then tap <strong>Send to WhatsApp</strong>:
+            <p className="mt-1.5 text-sm text-[#5F4347] sm:text-base">
+              Tap any common customer question below (or write your own), then tap Send:
             </p>
 
-            <div className="mt-4 space-y-3.5">
-              {CUSTOMER_QUESTION_GROUPS.map((group) => (
-                <div key={group.category}>
-                  <p className="mb-2 text-xs font-extrabold uppercase tracking-widest text-[#A8864A]">
-                    {group.category}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {group.items.map((item) => {
-                      const active = selectedQuestions.includes(item.question);
-                      return (
-                        <button
-                          key={item.label}
-                          type="button"
-                          onClick={() => toggleQuestion(item.question)}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold transition ${
-                            active
-                              ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
-                              : "border-[#A8864A]/45 bg-[#FBF3E8] text-[#3B1C22] hover:bg-[#F3E0D6]"
+            <div className="mt-4 divide-y divide-[#A8864A]/25 rounded-xl border border-[#A8864A]/35 bg-[#FBF3E8]/60">
+              {CUSTOMER_QUESTION_GROUPS.map((group) => {
+                const isOpen = Boolean(openGroups[group.category]);
+                const selectedInGroup = group.items.filter((i) =>
+                  selectedQuestions.includes(i.question)
+                ).length;
+
+                return (
+                  <div key={group.category}>
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(group.category)}
+                      aria-expanded={isOpen}
+                      className="flex min-h-[48px] w-full items-center justify-between gap-3 px-3.5 py-2 text-left"
+                    >
+                      <span className="text-xs font-extrabold uppercase tracking-[0.08em] text-[#7B1E3A]">
+                        {group.category}
+                      </span>
+                      <span className="flex items-center gap-2">
+                        {selectedInGroup > 0 && (
+                          <span className="rounded-full bg-[#7B1E3A] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#FBF3E8]">
+                            {selectedInGroup}
+                          </span>
+                        )}
+                        <ChevronDown
+                          className={`h-4 w-4 text-[#5F4347] transition-transform duration-200 ${
+                            isOpen ? "rotate-180" : ""
                           }`}
-                        >
-                          {active ? (
-                            <Check className="h-4 w-4 text-[#D1AE6E]" />
-                          ) : (
-                            <Plus className="h-4 w-4 text-[#A8864A]" />
-                          )}
-                          <span>{item.label}</span>
-                        </button>
-                      );
-                    })}
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </button>
+
+                    {isOpen && (
+                      <div className="flex flex-wrap gap-2 px-3.5 pb-3.5 pt-1">
+                        {group.items.map((item) => {
+                          const active = selectedQuestions.includes(item.question);
+                          return (
+                            <button
+                              key={item.label}
+                              type="button"
+                              onClick={() => toggleQuestion(item.question)}
+                              aria-pressed={active}
+                              className={`m-tap inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-left text-sm font-semibold ${
+                                active
+                                  ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
+                                  : "border-[#A8864A]/45 bg-[#FFFAF3] text-[#3B1C22] hover:bg-[#F3E0D6]"
+                              }`}
+                            >
+                              {active ? (
+                                <Check
+                                  className="h-4 w-4 shrink-0 text-[#D1AE6E]"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Plus
+                                  className="h-4 w-4 shrink-0 text-[#7D602B]"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>{item.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <textarea
               value={customMessage}
               onChange={(e) => setCustomMessage(e.target.value)}
-              rows={2}
+              onFocus={(e) => {
+                setIsTextareaFocused(true);
+                e.currentTarget.scrollIntoView({
+                  behavior: "smooth",
+                  block: "center",
+                });
+              }}
+              onBlur={() => setIsTextareaFocused(false)}
+              rows={3}
+              aria-label="Write any extra wish or question"
               placeholder="Write any extra wish or question here (e.g., blouse size, urgent delivery)..."
-              className="mt-4 w-full rounded-xl border border-[#A8864A]/45 bg-[#FBF3E8] px-3.5 py-2.5 text-base text-[#3B1C22] placeholder:text-[#7A5C5F]/75 focus:border-[#7B1E3A] focus:outline-none"
+              className="mt-4 min-h-[96px] w-full rounded-xl border border-[#A8864A]/45 bg-[#FBF3E8] px-3.5 py-3 text-base text-[#3B1C22] placeholder:text-[#5F4347]/75 focus:border-[#7B1E3A] focus:outline-none"
             />
 
             <button
               type="button"
               onClick={handleDirectWhatsApp}
-              className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-full bg-[#187A43] px-6 text-base font-extrabold text-white shadow-md transition hover:bg-[#136336]"
+              className="m-tap mt-4 flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[#187A43] px-6 text-[15px] font-extrabold text-white shadow-sm hover:bg-[#136336] sm:text-base"
             >
-              <MessageCircle className="h-5 w-5" />
+              <MessageCircle className="h-5 w-5" aria-hidden="true" />
               <span>
-                Send Saree &amp; {selectedQuestions.length > 0 ? `${selectedQuestions.length} Question(s)` : "Order"} on WhatsApp →
+                {selectedQuestions.length > 0
+                  ? `Send ${selectedQuestions.length} ${
+                      selectedQuestions.length === 1 ? "Question" : "Questions"
+                    } on WhatsApp →`
+                  : "Send Saree & Order on WhatsApp →"}
               </span>
             </button>
 
-            <div className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold text-[#7A5C5F]">
-              <ShieldCheck className="h-4 w-4 text-[#187A43]" />
-              <span>Direct WhatsApp to Tanvi Collections • Authentic boutique pieces</span>
+            <div className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold text-[#5F4347]">
+              <ShieldCheck className="h-4 w-4 text-[#187A43]" aria-hidden="true" />
+              <span>
+                Direct WhatsApp to Tanvi Collections · Authentic boutique pieces
+              </span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Look from Every Angle Full Comparison Section */}
+      {/* Look from Every Angle: 85%-width Carousel on Mobile, 3-col Grid on Desktop */}
       {angleCards.length > 0 && (
-        <section className="mt-14 border-t border-[#A8864A]/35 pt-10">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
+        <section className="mt-8 border-t border-[#A8864A]/35 pt-7 sm:mt-14 sm:pt-10">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-2 sm:mb-6">
             <div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.2em] text-[#A8864A]">
-                <Sparkles className="h-3.5 w-3.5" />
+              <span className="block text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#7D602B] sm:text-xs">
                 Complete Visual Proof
               </span>
-              <h2 className="font-serif-tanvi mt-1 text-3xl font-semibold text-[#7B1E3A] sm:text-4xl">
+              <h2 className="m-balance font-serif-tanvi mt-2 text-[22px] font-semibold text-[#7B1E3A] sm:mt-1 sm:text-4xl">
                 Look from Every Angle
               </h2>
             </div>
-            <p className="text-sm font-medium text-[#7A5C5F]">
-              Front, Back, Open Pallu, Waist Pleats, Stand &amp; 10x Macro Weave
+            <p className="text-sm font-medium text-[#5F4347]">
+              Tap any angle to zoom fullscreen
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {angleCards.map((m) => (
-              <div
+          {/* Mobile 85% Scroll-Snap Carousel */}
+          <div
+            ref={angleCarouselRef}
+            onScroll={handleAngleScroll}
+            className="m-no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:hidden"
+          >
+            {angleCards.map((m, idx) => (
+              <button
                 key={m.id}
-                className="tanvi-niche overflow-hidden rounded-2xl p-2"
+                type="button"
+                onClick={() => setLightboxTriggerIdx(idx)}
+                aria-label={`Open fullscreen ${m.label || m.slot}`}
+                className="tanvi-niche m-tap w-[84vw] max-w-[330px] shrink-0 snap-center overflow-hidden rounded-2xl p-2 text-left"
+              >
+                <div className="aspect-[4/5] overflow-hidden rounded-xl bg-[#F4E4D8]">
+                  <img
+                    src={m.url}
+                    alt={`${m.label || m.slot} - ${saree.title}`}
+                    className="h-full w-full object-cover object-top"
+                  />
+                </div>
+                <p className="py-2 text-center font-serif-tanvi text-lg italic font-semibold text-[#3B1C22]">
+                  {m.label || m.slot}
+                </p>
+              </button>
+            ))}
+          </div>
+
+          {/* Carousel Dots on Mobile */}
+          {angleCards.length > 1 && (
+            <div className="mt-2 flex justify-center gap-1.5 sm:hidden" aria-hidden="true">
+              {angleCards.map((m, idx) => (
+                <span
+                  key={m.id}
+                  className={`h-2 rounded-full transition-all ${
+                    carouselDotIdx === idx
+                      ? "w-5 bg-[#7B1E3A]"
+                      : "w-2 bg-[#A8864A]/45"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Desktop 3-Column Grid (Preserved) */}
+          <div className="hidden gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-3">
+            {angleCards.map((m, idx) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setLightboxTriggerIdx(idx)}
+                aria-label={`Open fullscreen ${m.label || m.slot}`}
+                className="tanvi-niche m-hover-card overflow-hidden rounded-2xl p-2 text-left"
               >
                 <div className="aspect-[3/4] overflow-hidden rounded-xl bg-[#F4E4D8]">
                   <img
                     src={m.url}
-                    alt={`${saree.title} - ${m.label}`}
+                    alt={`${m.label || m.slot} - ${saree.title}`}
                     className="h-full w-full object-cover object-top"
                   />
                 </div>
                 <p className="py-2.5 text-center font-serif-tanvi text-xl font-semibold text-[#3B1C22]">
                   {m.label || m.slot}
                 </p>
-              </div>
+              </button>
             ))}
           </div>
         </section>
       )}
 
-      {/* Mobile Sticky Dual Action Bar */}
-      <div className="fixed inset-x-0 bottom-[60px] z-30 border-t border-[#A8864A]/40 bg-[#FBF3E8]/95 px-3 py-2.5 backdrop-blur-md md:hidden">
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => addItem(cartItemPayload, true)}
-            className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-full border border-[#7B1E3A] bg-[#FFFAF3] text-sm font-extrabold text-[#7B1E3A]"
-          >
-            <ShoppingBag className="h-4 w-4" />
-            <span>Add to Bag</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleDirectWhatsApp}
-            className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-full bg-[#187A43] text-sm font-extrabold text-white shadow"
-          >
-            <MessageCircle className="h-4 w-4" />
-            <span>WhatsApp Order</span>
-          </button>
+      {/* Mobile Sticky Bottom Purchase Bar (Appears after scrolling past main CTAs, hides when textarea focused) */}
+      {showStickyBar && !isTextareaFocused && (
+        <div
+          role="region"
+          aria-label="Quick purchase bar"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-[#A8864A]/45 bg-[#FBF3E8]/98 px-3 pb-[calc(10px+env(safe-area-inset-bottom,0px))] pt-2.5 shadow-[0_-6px_20px_rgba(59,28,34,0.1)] backdrop-blur-md md:hidden"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-lg font-extrabold leading-none tabular-nums text-[#7B1E3A]">
+                {formatINR(saree.price, settings.currencySymbol)}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] font-semibold text-[#5F4347]">
+                {saree.lengthMeters}m + {saree.blouseMeters}m Blouse
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => addItem(cartItemPayload, true)}
+                className="m-tap flex min-h-[44px] items-center justify-center rounded-full border border-[#7B1E3A] bg-[#FFFAF3] px-3.5 text-xs font-extrabold text-[#7B1E3A]"
+              >
+                Add to Bag
+              </button>
+              <button
+                type="button"
+                onClick={handleDirectWhatsApp}
+                aria-label="Order via WhatsApp"
+                className="m-tap flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#187A43] px-4 text-xs font-extrabold text-white"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                <span>WhatsApp</span>
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

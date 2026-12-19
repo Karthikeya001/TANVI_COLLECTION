@@ -6,16 +6,18 @@
   --card: #f4e4d8;
   --surface: #fffaf3;
   --ink: #3b1c22;
-  --mute: #7a5c5f;
+  --mute: #5f4347;
   --burg: #7b1e3a;
   --burg-deep: #5a0f26;
   --gold: #a8864a;
+  --gold-aa: #7d602b;
   --gold-lt: #d1ae6e;
   --wa: #187a43;
   --line: rgba(168, 134, 74, 0.34);
   --line-burg: rgba(123, 30, 58, 0.18);
   --font-serif: "Cormorant Garamond", Georgia, serif;
   --font-sans: "Mulish", system-ui, -apple-system, sans-serif;
+  --ease-tanvi: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 html {
@@ -33,8 +35,19 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3,
+section[id] {
+  scroll-margin-top: 72px;
+}
+
 .font-serif-tanvi {
   font-family: var(--font-serif);
+}
+
+.m-balance {
+  text-wrap: balance;
 }
 
 /* Signature corner-bracket boutique frame from Tanvi Collections.html */
@@ -73,6 +86,70 @@ body {
   background-image: url("/images/temple-tile.webp");
   background-repeat: repeat;
   background-size: 160px 160px;
+}
+
+/* Accessible keyboard focus */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--burg);
+  outline-offset: 2px;
+}
+
+/* Mobile horizontal scroller helpers */
+.m-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.m-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.m-tap {
+  transition:
+    transform 140ms var(--ease-tanvi),
+    background-color 160ms var(--ease-tanvi),
+    opacity 160ms var(--ease-tanvi);
+}
+.m-tap:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 480px) {
+  .m-edge-fade {
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
+  }
+
+  .m-card-shadow {
+    box-shadow: 0 8px 22px rgba(59, 28, 34, 0.07);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .m-hover-card {
+    transition: transform 220ms var(--ease-tanvi), box-shadow 220ms var(--ease-tanvi);
+  }
+  .m-hover-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 22px 48px rgba(123, 30, 58, 0.16);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .m-tap,
+  .m-hover-card {
+    transition-duration: 90ms !important;
+  }
+  .m-tap:active,
+  .m-hover-card:hover {
+    transform: none !important;
+  }
 }
 
 /* Custom subtle scrollbars */
