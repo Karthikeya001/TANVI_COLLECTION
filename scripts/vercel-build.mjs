@@ -7,8 +7,10 @@ function run(cmd) {
 
 run("npx prisma generate");
 
-if (process.env.DATABASE_URL && process.env.DATABASE_URL.startsWith("postgres")) {
-  run("npx prisma db push --skip-generate");
+const dbUrl = process.env.DATABASE_URL || "";
+if (dbUrl.startsWith("postgres") || dbUrl.startsWith("prisma+postgres")) {
+  run("node scripts/pre-migrate.mjs");
+  run("npx prisma db push --accept-data-loss --skip-generate");
 } else {
   console.log("Skipping prisma db push (no PostgreSQL DATABASE_URL detected during build).");
 }

@@ -25,7 +25,10 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.31",
     "prisma": "^6.5.0",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.1.4",
     "typescript": "^5.8.3"
   }

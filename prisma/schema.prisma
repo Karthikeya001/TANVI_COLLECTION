@@ -8,15 +8,34 @@ datasource db {
 }
 
 model StoreSettings {
-  id             String   @id @default("default")
-  brandName      String   @default("Tanvi Collections")
-  tagline        String   @default("Wear your vibe.")
-  whatsappNumber String   @default("916281827326")
-  adminPin       String   @default("630189")
-  currencySymbol String   @default("₹")
-  boutiqueCity   String   @default("Nagaram, Secunderabad")
-  instagramUrl   String   @default("https://www.instagram.com/tanvi.__collections/")
-  updatedAt      DateTime @updatedAt
+  id                String   @id @default("default")
+  brandName         String   @default("Tanvi Collections")
+  tagline           String   @default("Wear your vibe.")
+  whatsappNumber    String   @default("916281827326")
+  adminPasswordHash String?
+  tokenVersion      Int      @default(1)
+  boutiqueCity      String   @default("Nagaram, Secunderabad")
+  instagramUrl      String   @default("https://www.instagram.com/tanvi.__collections/")
+  shippingInfo      String   @default("Dispatched within 24-48 hours across India via insured courier. Local boutique pickup available in Nagaram, Secunderabad.")
+  returnsInfo       String   @default("Unboxing video recommended. Exchange accepted within 48 hours for manufacturing defects; custom fall/pico sarees are final sale.")
+  paymentInfo       String   @default("UPI, Bank Transfer, and verified boutique payment links shared directly on WhatsApp.")
+  updatedAt         DateTime @updatedAt
+}
+
+model LoginAttempt {
+  id          String    @id @default(cuid())
+  key         String    @unique
+  count       Int       @default(0)
+  windowStart DateTime  @default(now())
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
+model QrScan {
+  id         String   @id @default(cuid())
+  targetPath String
+  source     String   @default("qr")
+  createdAt  DateTime @default(now())
 }
 
 model Collection {
@@ -36,19 +55,18 @@ model Saree {
   title            String
   collectionId     String
   collection       Collection   @relation(fields: [collectionId], references: [id])
-  price            Int
-  originalPrice    Int?
   fabric           String
   zariWork         String
   colorTone        String       @default("")
   weightGrams      Int          @default(620)
   careInstructions String       @default("Dry Clean Only")
-  lengthMeters     String       @default("5.5")
-  widthMeters      String       @default("1.1")
-  blouseMeters     String       @default("0.8")
+  lengthMeters     Float        @default(5.5)
+  widthMeters      Float        @default(1.1)
+  blouseMeters     Float        @default(0.85)
   blouseNote       String       @default("Unstitched matching silk blouse piece included")
   description      String
   inStock          Boolean      @default(true)
+  stockQty         Int          @default(1)
   isFeatured       Boolean      @default(false)
   viewsCount       Int          @default(0)
   whatsappClicks   Int          @default(0)
@@ -61,7 +79,7 @@ model SareeMedia {
   id        String   @id @default(cuid())
   sareeId   String
   saree     Saree    @relation(fields: [sareeId], references: [id], onDelete: Cascade)
-  slot      String   // FRONT | BACK | PALLU | PLEATS | STAND | CLOSEUP | VIDEO | SPIN_GIF
+  slot      String   // FRONT | BACK | PALLU | PLEATS | STAND | VIDEO
   mediaType String   // IMAGE | VIDEO
   url       String
   label     String   @default("")
@@ -72,7 +90,6 @@ model SareeMedia {
 model EnquiryLog {
   id               String   @id @default(cuid())
   itemsJson        String
-  totalAmount      Int
   customerMessage  String
   customerName     String   @default("")
   customerLocation String   @default("")

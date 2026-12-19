@@ -2,8 +2,10 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   ChevronDown,
   Heart,
@@ -14,50 +16,110 @@ import {
   Share2,
   ShieldCheck,
   ShoppingBag,
+  Truck,
 } from "lucide-react";
 import type { SareeDTO } from "@/lib/types";
 import { RealismViewer } from "./RealismViewer";
+import { SareeCard } from "./SareeCard";
 import { useCart } from "@/components/cart/CartProvider";
-import { CUSTOMER_QUESTION_GROUPS, formatINR } from "@/lib/whatsapp";
+import {
+  CUSTOMER_QUESTION_GROUPS,
+  buildSareeAvailabilityMessage,
+  buildWhatsAppUrl,
+} from "@/lib/whatsapp";
 
-export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
+const HIDDEN_SLOTS = new Set(["SPIN_GIF", "CLOSEUP"]);
+
+export function SareeDetailClient({
+  saree,
+  relatedSarees = [],
+  prevSaree = null,
+  nextSaree = null,
+}: {
+  saree: SareeDTO;
+  relatedSarees?: SareeDTO[];
+  prevSaree?: { slug: string; title: string } | null;
+  nextSaree?: { slug: string; title: string } | null;
+}) {
   const {
     addItem,
     savedIds,
     toggleSaved,
     settings,
-    selectedQuestions,
-    toggleQuestion,
-    customMessage,
-    setCustomMessage,
     sendWhatsAppOrder,
+    setActiveSaree,
   } = useCart();
 
+  // Per-saree question & custom note state
+  const [selectedQuestions, setSelectedQuestions] = useState<string[]>([]);
+  const [customMessage, setCustomMessage] = useState("");
   const [copiedShare, setCopiedShare] = useState(false);
   const [descExpanded, setDescExpanded] = useState(false);
+  const [shippingOpen, setShippingOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     [CUSTOMER_QUESTION_GROUPS[0]?.category || "Blouse & Tailoring"]: true,
   });
+  const [showStickyTitle, setShowStickyTitle] = useState(false);
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [isTextareaFocused, setIsTextareaFocused] = useState(false);
   const [lightboxTriggerIdx, setLightboxTriggerIdx] = useState<number | null>(null);
   const [carouselDotIdx, setCarouselDotIdx] = useState(0);
 
+  const titleHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const primaryCtaRef = useRef<HTMLDivElement | null>(null);
   const angleCarouselRef = useRef<HTMLDivElement | null>(null);
 
-  // Track view once per visit
+  const isAvailable = saree.inStock && saree.stockQty > 0;
+
+  // Register context-aware saree with StoreShell header WhatsApp CTA
   useEffect(() => {
-    fetch(`/api/sarees/${saree.id}?trackView=1`).catch(() => {});
+    setActiveSaree({
+      title: saree.title,
+      sku: saree.sku,
+      slug: saree.slug,
+      inStock: isAvailable,
+    });
+    return () => setActiveSaree(null);
+  }, [saree.title, saree.sku, saree.slug, isAvailable, setActiveSaree]);
+
+  useEffect(() => {
+    setSelectedQuestions([]);
+    setCustomMessage("");
+    setCarouselDotIdx(0);
   }, [saree.id]);
 
-  // Show Sticky Bottom Purchase Bar only after scrolling past main CTAs
+  // Track view once per browser session per saree
+  useEffect(() => {
+    try {
+      const key = `tanvi_viewed_${saree.id}`;
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, "1");
+    } catch {
+      // sessionStorage unavailable
+    }
+    fetch(`/api/sarees/${saree.id}/view`, { method: "POST" }).catch(() => {});
+  }, [saree.id]);
+
+  // Compact sticky title bar appears when main H1 scrolls above header
+  useEffect(() => {
+    const el = titleHeadingRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowStickyTitle(!entry.isIntersecting && entry.boundingClientRect.top < 72);
+      },
+      { threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Sticky Bottom Purchase Bar appears after scrolling past main CTAs
   useEffect(() => {
     const el = primaryCtaRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        // Show sticky bar once the primary CTAs have scrolled above the viewport
         setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < 120);
       },
       { threshold: 0 }
@@ -72,31 +134,52 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
     "/images/tanvi-logo.webp";
 
   const isSaved = savedIds.includes(saree.id);
-  const discountPct =
-    saree.originalPrice && saree.originalPrice > saree.price
-      ? Math.round(((saree.originalPrice - saree.price) / saree.originalPrice) * 100)
-      : 0;
 
   const cartItemPayload = {
     sareeId: saree.id,
     slug: saree.slug,
     sku: saree.sku,
     title: saree.title,
-    price: saree.price,
-    originalPrice: saree.originalPrice,
     imageUrl: frontImg,
     fabric: saree.fabric,
     lengthMeters: saree.lengthMeters,
     widthMeters: saree.widthMeters,
     blouseMeters: saree.blouseMeters,
+    inStock: isAvailable,
+    stockQty: saree.stockQty,
+  };
+
+  const toggleQuestion = (q: string) => {
+    setSelectedQuestions((prev) =>
+      prev.includes(q) ? prev.filter((item) => item !== q) : [...prev, q]
+    );
   };
 
   const handleDirectWhatsApp = () => {
-    sendWhatsAppOrder(
+    if (!isAvailable) {
+      const availUrl = buildWhatsAppUrl(
+        settings.whatsappNumber,
+        buildSareeAvailabilityMessage({
+          title: saree.title,
+          sku: saree.sku,
+          slug: saree.slug,
+          originUrl: typeof window !== "undefined" ? window.location.origin : "",
+          soldOut: true,
+        })
+      );
+      window.open(availUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    const url = sendWhatsAppOrder(
       [{ ...cartItemPayload, quantity: 1 }],
       selectedQuestions,
       customMessage
     );
+    if (url) {
+      setSelectedQuestions([]);
+      setCustomMessage("");
+    }
   };
 
   const handleShare = async () => {
@@ -105,10 +188,7 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
       try {
         await navigator.share({
           title: saree.title,
-          text: `Check out this saree from Tanvi Collections (${formatINR(
-            saree.price,
-            settings.currencySymbol
-          )})`,
+          text: `Check out this saree from Tanvi Collections`,
           url: shareUrl,
         });
         return;
@@ -130,7 +210,7 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
   };
 
   const angleCards = saree.media.filter(
-    (m) => m.mediaType === "IMAGE" && m.slot !== "SPIN_GIF"
+    (m) => m.mediaType === "IMAGE" && !HIDDEN_SLOTS.has(m.slot)
   );
 
   const isLongDesc = (saree.description || "").length > 160;
@@ -147,7 +227,31 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-8 pt-3 sm:px-6 sm:pb-20 sm:pt-5">
-      {/* Desktop Top Breadcrumb Bar (Mobile uses overlaid Back/Share/Save on image) */}
+      {/* Compact Sticky Title Bar when H1 scrolls away */}
+      {showStickyTitle && (
+        <div className="m-sticky-title fixed inset-x-0 top-14 z-30 border-b border-[#A8864A]/35 bg-[#FFFAF3]/95 px-4 py-2 shadow-sm backdrop-blur-md sm:top-[73px]">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate font-serif-tanvi text-base font-bold text-[#3B1C22] sm:text-lg">
+                {saree.title}
+              </p>
+              <p className="truncate text-[11px] font-bold text-[#187A43]">
+                {isAvailable ? "Ask price on WhatsApp" : "Sold Out"} · SKU {saree.sku}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleDirectWhatsApp}
+              className="m-tap inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full bg-[#187A43] px-3.5 text-xs font-extrabold text-white"
+            >
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isAvailable ? "WhatsApp" : "Ask Availability"}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop Top Breadcrumb Bar */}
       <div className="mb-5 hidden flex-wrap items-center justify-between gap-3 sm:flex">
         <Link
           href="/collections"
@@ -182,7 +286,7 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
 
       {/* Main 2-Column Sticky Detail Layout */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-8">
-        {/* Left: Realism Studio */}
+        {/* Left: Studio Photos & Video */}
         <div className="lg:sticky lg:top-24 lg:col-span-6">
           <RealismViewer
             title={saree.title}
@@ -196,7 +300,7 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
           />
         </div>
 
-        {/* Right: Product Info, Measurements & Questions */}
+        {/* Right: Product Info, Measurements, Shipping & Questions */}
         <div className="space-y-6 lg:col-span-6">
           {/* Product Info Block */}
           <div className="rounded-2xl border border-[#A8864A]/40 bg-[#FFFAF3] p-4 shadow-sm sm:p-6">
@@ -204,7 +308,10 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
               {saree.collection?.name || "Tanvi Collection"}
             </p>
 
-            <h1 className="m-balance font-serif-tanvi mt-1.5 text-[25px] font-semibold leading-tight text-[#3B1C22] sm:mt-2 sm:text-4xl">
+            <h1
+              ref={titleHeadingRef}
+              className="m-balance font-serif-tanvi mt-1.5 text-[25px] font-semibold leading-tight text-[#3B1C22] sm:mt-2 sm:text-4xl"
+            >
               {saree.title}
             </h1>
 
@@ -215,35 +322,28 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-extrabold ${
-                  saree.inStock
+                  isAvailable
                     ? "bg-[#EAF6EE] text-[#145A32]"
                     : "bg-[#F3E0D6] text-[#7B1E3A]"
                 }`}
               >
                 <span
                   className={`h-2 w-2 rounded-full ${
-                    saree.inStock ? "bg-[#187A43]" : "bg-[#7B1E3A]"
+                    isAvailable ? "bg-[#187A43]" : "bg-[#7B1E3A]"
                   }`}
                 />
-                {saree.inStock ? "Ready in Stock" : "Made to Order"}
+                {isAvailable ? "Ready in Stock" : "Sold Out"}
               </span>
             </div>
 
-            {/* Price Row on One Line */}
-            <div className="mt-3.5 flex flex-wrap items-baseline gap-2.5 tabular-nums sm:mt-4 sm:gap-3">
-              <span className="text-2xl font-extrabold text-[#7B1E3A] sm:text-4xl">
-                {formatINR(saree.price, settings.currencySymbol)}
+            {/* Pricing Prompt Banner (No prices displayed) */}
+            <div className="mt-3.5 inline-flex items-center gap-2 rounded-xl border border-[#187A43]/25 bg-[#EAF6EE] px-3.5 py-2 text-sm font-extrabold text-[#145A32] sm:mt-4 sm:text-base">
+              <MessageCircle className="h-4 w-4 shrink-0 text-[#187A43]" aria-hidden="true" />
+              <span>
+                {isAvailable
+                  ? "Ask price on WhatsApp — reply within minutes"
+                  : "Sold Out · Ask on WhatsApp for restock or similar pieces"}
               </span>
-              {saree.originalPrice && saree.originalPrice > saree.price && (
-                <>
-                  <span className="text-base font-medium text-[#5F4347] line-through sm:text-xl">
-                    {formatINR(saree.originalPrice, settings.currencySymbol)}
-                  </span>
-                  <span className="rounded-full bg-[#EAF6EE] px-2.5 py-0.5 text-xs font-extrabold text-[#145A32] sm:px-3 sm:py-1 sm:text-sm">
-                    Save {discountPct}%
-                  </span>
-                </>
-              )}
             </div>
 
             {/* Description with Read More on Mobile */}
@@ -266,7 +366,7 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
               )}
             </div>
 
-            {/* Single Primary CTA Pair (WhatsApp Primary Green on Mobile) */}
+            {/* Primary CTA Pair */}
             <div
               ref={primaryCtaRef}
               className="mt-5 grid grid-cols-1 gap-2.5 sm:mt-6 sm:grid-cols-2 sm:gap-3"
@@ -277,16 +377,21 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
                 className="m-tap inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#187A43] px-5 text-[15px] font-extrabold text-white shadow-sm hover:bg-[#136336] sm:order-2 sm:min-h-[54px] sm:text-base"
               >
                 <MessageCircle className="h-5 w-5" aria-hidden="true" />
-                <span>1-Click Order on WhatsApp</span>
+                <span>
+                  {isAvailable
+                    ? "Ask Price & Order on WhatsApp"
+                    : "Ask availability on WhatsApp"}
+                </span>
               </button>
 
               <button
                 type="button"
-                onClick={() => addItem(cartItemPayload, true)}
-                className="m-tap inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border-2 border-[#7B1E3A] bg-[#FBF3E8] px-5 text-[15px] font-extrabold text-[#7B1E3A] hover:bg-[#F3E0D6] sm:order-1 sm:min-h-[54px] sm:text-base"
+                disabled={!isAvailable}
+                onClick={() => addItem(cartItemPayload, false)}
+                className="m-tap inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border-2 border-[#7B1E3A] bg-[#FBF3E8] px-5 text-[15px] font-extrabold text-[#7B1E3A] hover:bg-[#F3E0D6] disabled:cursor-not-allowed disabled:border-[#5F4347]/30 disabled:text-[#5F4347]/60 sm:order-1 sm:min-h-[54px] sm:text-base"
               >
                 <ShoppingBag className="h-5 w-5" aria-hidden="true" />
-                <span>Add to Saree Bag</span>
+                <span>{isAvailable ? "Add to Saree Bag" : "Sold Out"}</span>
               </button>
             </div>
           </div>
@@ -317,13 +422,12 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
                     {stat.value} m
                   </p>
                   <p className="mt-1 text-xs font-semibold tabular-nums text-[#7D602B]">
-                    {Math.round(Number(stat.value) * 39.37)} in
+                    {Math.round(stat.value * 39.37)} in
                   </p>
                 </div>
               ))}
             </div>
 
-            {/* Detail List: short rows inline, long values stacked on mobile */}
             <dl className="mt-4 divide-y divide-[#A8864A]/20 text-[14px] sm:text-base">
               <div className="flex items-baseline justify-between gap-4 py-3">
                 <dt className="shrink-0 font-bold text-[#5F4347]">Fabric</dt>
@@ -356,6 +460,59 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
                 </dd>
               </div>
             </dl>
+          </div>
+
+          {/* Shipping, Returns & Payment Accordion (Admin-Editable) */}
+          <div
+            id="shipping-returns"
+            className="rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] shadow-sm"
+          >
+            <button
+              type="button"
+              onClick={() => setShippingOpen((v) => !v)}
+              aria-expanded={shippingOpen}
+              className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left sm:px-6"
+            >
+              <span className="flex items-center gap-2 font-serif-tanvi text-[20px] font-semibold text-[#7B1E3A] sm:text-2xl">
+                <Truck className="h-5 w-5 text-[#7D602B]" aria-hidden="true" />
+                Shipping, Returns &amp; Payment
+              </span>
+              <ChevronDown
+                className={`h-5 w-5 text-[#5F4347] transition-transform duration-200 ${
+                  shippingOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {shippingOpen && (
+              <div className="space-y-4 border-t border-[#A8864A]/25 px-4 py-4 text-sm text-[#3B1C22] sm:px-6">
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#7D602B]">
+                    Shipping &amp; Pickup
+                  </p>
+                  <p className="mt-1 leading-relaxed text-[#4D2A30]">
+                    {settings.shippingInfo}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#7D602B]">
+                    Returns &amp; Exchange
+                  </p>
+                  <p className="mt-1 leading-relaxed text-[#4D2A30]">
+                    {settings.returnsInfo}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#7D602B]">
+                    Payments
+                  </p>
+                  <p className="mt-1 leading-relaxed text-[#4D2A30]">
+                    {settings.paymentInfo}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Ask More Questions — Collapsible Accordion Groups */}
@@ -465,11 +622,13 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
             >
               <MessageCircle className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
               <span className="whitespace-nowrap">
-                {selectedQuestions.length > 0
+                {!isAvailable
+                  ? "Ask availability on WhatsApp →"
+                  : selectedQuestions.length > 0
                   ? `Send ${selectedQuestions.length} ${
                       selectedQuestions.length === 1 ? "Question" : "Questions"
                     } on WhatsApp →`
-                  : "Send Order on WhatsApp →"}
+                  : "Ask Price & Order on WhatsApp →"}
               </span>
             </button>
 
@@ -483,7 +642,7 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
         </div>
       </div>
 
-      {/* Look from Every Angle: 85%-width Carousel on Mobile, 3-col Grid on Desktop */}
+      {/* Look from Every Angle */}
       {angleCards.length > 0 && (
         <section className="mt-8 border-t border-[#A8864A]/35 pt-7 sm:mt-14 sm:pt-10">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-2 sm:mb-6">
@@ -500,7 +659,6 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
             </p>
           </div>
 
-          {/* Mobile 85% Scroll-Snap Carousel */}
           <div
             ref={angleCarouselRef}
             onScroll={handleAngleScroll}
@@ -514,11 +672,14 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
                 aria-label={`Open fullscreen ${m.label || m.slot}`}
                 className="tanvi-niche m-tap w-[84vw] max-w-[330px] shrink-0 snap-center overflow-hidden rounded-2xl p-2 text-left"
               >
-                <div className="aspect-[4/5] overflow-hidden rounded-xl bg-[#F4E4D8]">
-                  <img
+                <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[#F4E4D8]">
+                  <Image
                     src={m.url}
                     alt={`${m.label || m.slot} - ${saree.title}`}
-                    className="h-full w-full object-cover object-top"
+                    fill
+                    loading="lazy"
+                    sizes="84vw"
+                    className="object-cover object-top"
                   />
                 </div>
                 <p className="py-2 text-center font-serif-tanvi text-lg italic font-semibold text-[#3B1C22]">
@@ -528,7 +689,6 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
             ))}
           </div>
 
-          {/* Carousel Dots on Mobile */}
           {angleCards.length > 1 && (
             <div className="mt-2 flex justify-center gap-1.5 sm:hidden" aria-hidden="true">
               {angleCards.map((m, idx) => (
@@ -544,7 +704,6 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
             </div>
           )}
 
-          {/* Desktop 3-Column Grid (Preserved) */}
           <div className="hidden gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-3">
             {angleCards.map((m, idx) => (
               <button
@@ -554,11 +713,14 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
                 aria-label={`Open fullscreen ${m.label || m.slot}`}
                 className="tanvi-niche m-hover-card overflow-hidden rounded-2xl p-2 text-left"
               >
-                <div className="aspect-[3/4] overflow-hidden rounded-xl bg-[#F4E4D8]">
-                  <img
+                <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-[#F4E4D8]">
+                  <Image
                     src={m.url}
                     alt={`${m.label || m.slot} - ${saree.title}`}
-                    className="h-full w-full object-cover object-top"
+                    fill
+                    loading="lazy"
+                    sizes="(max-width: 1024px) 46vw, 31vw"
+                    className="object-cover object-top"
                   />
                 </div>
                 <p className="py-2.5 text-center font-serif-tanvi text-xl font-semibold text-[#3B1C22]">
@@ -570,39 +732,115 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
         </section>
       )}
 
-      {/* Mobile Sticky Bottom Purchase Bar (Appears after scrolling past main CTAs, hides when textarea focused) */}
+      {/* Prev / Next Saree Navigation */}
+      {(prevSaree || nextSaree) && (
+        <nav
+          aria-label="Browse neighboring sarees"
+          className="mt-8 grid grid-cols-2 gap-3 border-t border-[#A8864A]/35 pt-6 sm:mt-12"
+        >
+          {prevSaree ? (
+            <Link
+              href={`/saree/${prevSaree.slug}`}
+              className="m-tap flex min-h-[56px] items-center gap-2 rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] px-3.5 py-2.5 text-left hover:bg-[#F3E0D6]"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0 text-[#7B1E3A]" aria-hidden="true" />
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7D602B]">
+                  Previous Saree
+                </span>
+                <span className="block truncate font-serif-tanvi text-base font-semibold text-[#3B1C22]">
+                  {prevSaree.title}
+                </span>
+              </div>
+            </Link>
+          ) : (
+            <div />
+          )}
+
+          {nextSaree && (
+            <Link
+              href={`/saree/${nextSaree.slug}`}
+              className="m-tap flex min-h-[56px] items-center justify-end gap-2 rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] px-3.5 py-2.5 text-right hover:bg-[#F3E0D6]"
+            >
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7D602B]">
+                  Next Saree
+                </span>
+                <span className="block truncate font-serif-tanvi text-base font-semibold text-[#3B1C22]">
+                  {nextSaree.title}
+                </span>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#7B1E3A]" aria-hidden="true" />
+            </Link>
+          )}
+        </nav>
+      )}
+
+      {/* You May Also Like Carousel */}
+      {relatedSarees.length > 0 && (
+        <section className="mt-8 border-t border-[#A8864A]/35 pt-7 sm:mt-12 sm:pt-10">
+          <div className="mb-4 flex items-baseline justify-between gap-2">
+            <div>
+              <span className="block text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#7D602B] sm:text-xs">
+                More from Tanvi Collections
+              </span>
+              <h2 className="font-serif-tanvi mt-1 text-[22px] font-semibold text-[#7B1E3A] sm:text-3xl">
+                You May Also Like
+              </h2>
+            </div>
+            <Link
+              href="/collections"
+              className="text-sm font-bold text-[#7B1E3A] underline underline-offset-4"
+            >
+              View All
+            </Link>
+          </div>
+
+          <div className="m-no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+            {relatedSarees.map((rel) => (
+              <div key={rel.id} className="w-[68vw] max-w-[260px] shrink-0 snap-start sm:w-auto sm:max-w-none">
+                <SareeCard saree={rel} mobileCols={2} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Mobile Sticky Bottom Bar */}
       {showStickyBar && !isTextareaFocused && (
         <div
           role="region"
-          aria-label="Quick purchase bar"
+          aria-label="Quick enquiry bar"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-[#A8864A]/45 bg-[#FBF3E8]/98 px-3 pb-[calc(10px+env(safe-area-inset-bottom,0px))] pt-2.5 shadow-[0_-6px_20px_rgba(59,28,34,0.1)] backdrop-blur-md md:hidden"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-lg font-extrabold leading-none tabular-nums text-[#7B1E3A]">
-                {formatINR(saree.price, settings.currencySymbol)}
+              <p className="truncate text-sm font-extrabold leading-none text-[#7B1E3A]">
+                {isAvailable ? "Ask price on WhatsApp" : "Sold Out"}
               </p>
-              <p className="mt-0.5 truncate text-[11px] font-semibold text-[#5F4347]">
+              <p className="mt-1 truncate text-[11px] font-semibold text-[#5F4347]">
                 {saree.lengthMeters}m + {saree.blouseMeters}m Blouse
               </p>
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => addItem(cartItemPayload, true)}
-                className="m-tap flex min-h-[44px] items-center justify-center rounded-full border border-[#7B1E3A] bg-[#FFFAF3] px-3.5 text-xs font-extrabold text-[#7B1E3A]"
-              >
-                Add to Bag
-              </button>
+              {isAvailable && (
+                <button
+                  type="button"
+                  onClick={() => addItem(cartItemPayload, false)}
+                  className="m-tap flex min-h-[44px] items-center justify-center rounded-full border border-[#7B1E3A] bg-[#FFFAF3] px-3.5 text-xs font-extrabold text-[#7B1E3A]"
+                >
+                  Add to Bag
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleDirectWhatsApp}
-                aria-label="Order via WhatsApp"
+                aria-label={isAvailable ? "Ask price via WhatsApp" : "Ask availability on WhatsApp"}
                 className="m-tap flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#187A43] px-4 text-xs font-extrabold text-white"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                <span>WhatsApp</span>
+                <span>{isAvailable ? "WhatsApp" : "Ask Availability"}</span>
               </button>
             </div>
           </div>

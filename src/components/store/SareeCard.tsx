@@ -1,20 +1,34 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Eye, Heart, Layers, Play, RotateCw, ShoppingBag } from "lucide-react";
+import Image from "next/image";
+import { Eye, Heart, Layers, MessageCircle, Play, ShoppingBag } from "lucide-react";
 import type { SareeDTO } from "@/lib/types";
 import { useCart } from "@/components/cart/CartProvider";
-import { formatINR } from "@/lib/whatsapp";
+import { buildSareeAvailabilityMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
+
+const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 
 export function SareeCard({
   saree,
   mobileCols = 2,
+  priority = false,
 }: {
   saree: SareeDTO;
   mobileCols?: 1 | 2;
+  priority?: boolean;
 }) {
   const { addItem, savedIds, toggleSaved, settings } = useCart();
+  const [canHover, setCanHover] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    setCanHover(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setCanHover(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
 
   const frontImg =
     saree.media.find((m) => m.slot === "FRONT")?.url ||
@@ -22,65 +36,101 @@ export function SareeCard({
     "/images/tanvi-logo.webp";
   const backImg = saree.media.find((m) => m.slot === "BACK")?.url;
   const hasVideo = saree.media.some((m) => m.slot === "VIDEO");
-  const hasSpin = saree.media.some((m) => m.slot === "SPIN_GIF");
-  const angleCount = saree.media.filter((m) => m.mediaType === "IMAGE").length;
+  const angleCount =
+    saree.angleCount ?? saree.media.filter((m) => m.mediaType === "IMAGE").length;
 
   const isSaved = savedIds.includes(saree.id);
-  const discountPct =
-    saree.originalPrice && saree.originalPrice > saree.price
-      ? Math.round(((saree.originalPrice - saree.price) / saree.originalPrice) * 100)
-      : 0;
+  const isAvailable = saree.inStock && saree.stockQty > 0;
+  const isFewLeft = isAvailable && saree.stockQty <= 1;
+  const isNew =
+    Boolean(saree.createdAt) &&
+    Date.now() - new Date(saree.createdAt!).getTime() <= FOURTEEN_DAYS_MS;
 
-  const handleAddToCart = (e: React.MouseEvent) => {
-    e.preventDefault();
+  const handleAddToCart = () => {
+    if (!isAvailable) return;
     addItem(
       {
         sareeId: saree.id,
         slug: saree.slug,
         sku: saree.sku,
         title: saree.title,
-        price: saree.price,
-        originalPrice: saree.originalPrice,
         imageUrl: frontImg,
         fabric: saree.fabric,
         lengthMeters: saree.lengthMeters,
         widthMeters: saree.widthMeters,
         blouseMeters: saree.blouseMeters,
+        inStock: isAvailable,
+        stockQty: saree.stockQty,
       },
-      true
+      false
     );
   };
+
+  const askWaUrl = buildWhatsAppUrl(
+    settings.whatsappNumber,
+    buildSareeAvailabilityMessage({
+      title: saree.title,
+      sku: saree.sku,
+      slug: saree.slug,
+      originUrl: typeof window !== "undefined" ? window.location.origin : "",
+      soldOut: !isAvailable,
+    })
+  );
 
   const isCompactTwoCol = mobileCols === 2;
 
   return (
-    <article className="m-card-shadow m-hover-card group flex flex-col overflow-hidden rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] sm:shadow-[0_14px_34px_rgba(59,28,34,0.08)]">
-      {/* Image Showcase: 4/5 on mobile, 3/4 on desktop */}
-      <Link
-        href={`/saree/${saree.slug}`}
-        aria-label={`Inspect ${saree.title}`}
-        className="tanvi-niche relative block aspect-[4/5] overflow-hidden p-1.5 sm:aspect-[3/4] sm:p-2"
-      >
+    <article className="m-card-shadow m-hover-card group relative flex flex-col overflow-hidden rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] sm:shadow-[0_14px_34px_rgba(59,28,34,0.08)]">
+      {/* Image Showcase */}
+      <div className="tanvi-niche relative aspect-[4/5] overflow-hidden p-1.5 sm:aspect-[3/4] sm:p-2">
         <div className="relative h-full w-full overflow-hidden rounded-xl bg-[#F4E4D8]">
-          <img
+          <Image
             src={frontImg}
             alt={`Front Drape - ${saree.title}`}
-            className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.03]"
+            fill
+            priority={priority}
+            loading={priority ? "eager" : "lazy"}
+            sizes="(max-width: 640px) 47vw, (max-width: 1024px) 46vw, 31vw"
+            className={`object-cover object-top transition duration-700 group-hover:scale-[1.03] ${
+              !isAvailable ? "opacity-75 grayscale-[25%]" : ""
+            }`}
           />
-          {backImg && (
-            <img
+          {canHover && backImg && (
+            <Image
               src={backImg}
-              alt={`Back Drape - ${saree.title}`}
-              className="absolute inset-0 hidden h-full w-full object-cover object-top opacity-0 transition duration-500 group-hover:opacity-100 sm:block"
+              alt=""
+              aria-hidden="true"
+              fill
+              loading="lazy"
+              sizes="(max-width: 1024px) 46vw, 31vw"
+              className="object-cover object-top opacity-0 transition duration-500 group-hover:opacity-100"
             />
           )}
 
-          {/* Realism Badges: bottom-left on phones so top-right Heart never overlaps at 320px, top-left on sm+ */}
-          <div className="absolute bottom-2 left-2 right-2 flex flex-wrap gap-1 sm:bottom-auto sm:left-2.5 sm:right-14 sm:top-2.5 sm:gap-1.5">
-            {hasSpin && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#3B1C22]/85 px-2 py-0.5 text-[11px] font-bold text-[#FBF3E8] backdrop-blur-sm sm:px-2.5 sm:py-1">
-                <RotateCw className="h-3 w-3 text-[#D1AE6E]" aria-hidden="true" />
-                360°
+          {/* Top-Left Fresh / Stock Badges */}
+          <div className="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-1 sm:hidden">
+            {isNew && (
+              <span className="rounded-full bg-[#7B1E3A] px-2 py-0.5 text-[11px] font-extrabold text-[#FBF3E8] shadow-sm">
+                New
+              </span>
+            )}
+            {isFewLeft && (
+              <span className="rounded-full bg-[#FBF3E8]/95 px-2 py-0.5 text-[11px] font-extrabold text-[#7B1E3A] shadow-sm">
+                Few left
+              </span>
+            )}
+          </div>
+
+          {/* Realism Badges */}
+          <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex flex-wrap gap-1 sm:bottom-auto sm:left-2.5 sm:right-14 sm:top-2.5 sm:gap-1.5">
+            {isNew && (
+              <span className="hidden rounded-full bg-[#7B1E3A] px-2.5 py-1 text-[11px] font-extrabold text-[#FBF3E8] shadow-sm sm:inline-flex">
+                New
+              </span>
+            )}
+            {isFewLeft && (
+              <span className="hidden rounded-full bg-[#FBF3E8]/95 px-2.5 py-1 text-[11px] font-extrabold text-[#7B1E3A] shadow-sm sm:inline-flex">
+                Few left
               </span>
             )}
             {hasVideo && (
@@ -95,15 +145,13 @@ export function SareeCard({
             </span>
           </div>
 
-          {/* Wishlist Heart: 40x40 visual button inside 44x44 tap target */}
+          {/* Wishlist Heart */}
           <button
             type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              toggleSaved(saree.id);
-            }}
+            onClick={() => toggleSaved(saree.id)}
+            aria-pressed={isSaved}
             aria-label={isSaved ? `Remove ${saree.title} from saved` : `Save ${saree.title}`}
-            className="m-tap absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center rounded-full sm:right-2 sm:top-2"
+            className="m-tap absolute right-1.5 top-1.5 z-20 flex h-11 w-11 items-center justify-center rounded-full sm:right-2 sm:top-2"
           >
             <span
               className={`flex h-10 w-10 items-center justify-center rounded-full shadow-sm transition-colors ${
@@ -119,31 +167,34 @@ export function SareeCard({
             </span>
           </button>
 
-          {/* Stock Badge */}
-          {!saree.inStock && (
-            <div className="absolute inset-x-0 bottom-0 bg-[#3B1C22]/88 py-1.5 text-center text-[11px] font-bold text-[#FBF3E8]">
-              Sold Out · Ask for Restock
+          {/* Sold Out Ribbon */}
+          {!isAvailable && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-[#3B1C22]/90 py-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-[#FBF3E8]">
+              Sold Out
             </div>
           )}
         </div>
-      </Link>
+      </div>
 
-      {/* Card Body — Ordered: Category -> Title -> Fabric -> Price -> SKU -> Buttons */}
+      {/* Card Body */}
       <div className="flex flex-1 flex-col justify-between p-3 sm:p-5">
         <div>
           <p className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-[#7D602B] sm:text-xs">
             {saree.collection?.name || saree.fabric}
           </p>
 
-          <Link href={`/saree/${saree.slug}`}>
-            <h3
-              className={`font-serif-tanvi mt-1 font-semibold leading-snug text-[#3B1C22] transition group-hover:text-[#7B1E3A] sm:mt-1.5 sm:text-2xl ${
-                isCompactTwoCol ? "line-clamp-2 text-[17px]" : "line-clamp-2 text-xl"
-              }`}
+          <h3
+            className={`font-serif-tanvi mt-1 font-semibold leading-snug text-[#3B1C22] transition group-hover:text-[#7B1E3A] sm:mt-1.5 sm:text-2xl ${
+              isCompactTwoCol ? "line-clamp-2 text-[17px]" : "line-clamp-2 text-xl"
+            }`}
+          >
+            <Link
+              href={`/saree/${saree.slug}`}
+              className="after:absolute after:inset-0 after:z-10 focus-visible:outline-none"
             >
               {saree.title}
-            </h3>
-          </Link>
+            </Link>
+          </h3>
 
           <p className="mt-1 line-clamp-1 text-[12px] font-medium text-[#5F4347] sm:mt-1.5 sm:text-sm">
             {saree.fabric}, {saree.lengthMeters}m + {saree.blouseMeters}m Blouse
@@ -151,54 +202,56 @@ export function SareeCard({
         </div>
 
         <div className="mt-3 sm:mt-4">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums">
-            <span className="text-lg font-extrabold text-[#7B1E3A] sm:text-2xl">
-              {formatINR(saree.price, settings.currencySymbol)}
-            </span>
-            {saree.originalPrice && saree.originalPrice > saree.price && (
-              <>
-                <span className="text-xs font-medium text-[#5F4347] line-through sm:text-base">
-                  {formatINR(saree.originalPrice, settings.currencySymbol)}
-                </span>
-                <span className="rounded-full bg-[#EAF6EE] px-2 py-0.5 text-[11px] font-extrabold text-[#145A32] sm:px-2.5 sm:text-xs">
-                  {discountPct}% OFF
-                </span>
-              </>
-            )}
-          </div>
+          <p className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#187A43] sm:text-base">
+            <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{isAvailable ? "Ask price on WhatsApp" : "Sold Out"}</span>
+          </p>
 
           <p className="mt-0.5 text-[11px] font-semibold text-[#5F4347] sm:text-xs">
             SKU {saree.sku}
           </p>
 
-          {/* Buttons: 2-col compact (Add to Bag primary + See All Looks link) vs 1-col / desktop side-by-side */}
           <div
             className={`mt-3 sm:mt-4 sm:grid sm:grid-cols-2 sm:gap-2.5 ${
               isCompactTwoCol ? "flex flex-col gap-1" : "grid grid-cols-2 gap-2.5"
             }`}
           >
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              className={`m-tap inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#7B1E3A] px-3 text-[14px] font-bold text-[#FBF3E8] hover:bg-[#5A0F26] sm:order-2 sm:min-h-[46px] ${
-                isCompactTwoCol ? "w-full" : "order-2"
-              }`}
-            >
-              <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Add to Bag</span>
-            </button>
+            {isAvailable ? (
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                className={`m-tap relative z-20 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#7B1E3A] px-3 text-[14px] font-bold text-[#FBF3E8] hover:bg-[#5A0F26] sm:order-2 sm:min-h-[46px] ${
+                  isCompactTwoCol ? "w-full" : "order-2"
+                }`}
+              >
+                <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Add to Bag</span>
+              </button>
+            ) : (
+              <a
+                href={askWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`m-tap relative z-20 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#187A43] px-3 text-center text-[12px] font-bold text-white hover:bg-[#136336] sm:order-2 sm:min-h-[46px] sm:text-[13px] ${
+                  isCompactTwoCol ? "w-full" : "order-2"
+                }`}
+              >
+                <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Ask availability on WhatsApp</span>
+              </a>
+            )}
 
-            <Link
-              href={`/saree/${saree.slug}`}
-              className={`m-tap inline-flex min-h-[44px] items-center justify-center gap-1.5 text-[13px] font-bold text-[#7B1E3A] sm:order-1 sm:min-h-[46px] sm:rounded-full sm:border sm:border-[#7B1E3A] sm:bg-[#FBF3E8] sm:px-3 sm:text-sm sm:hover:bg-[#F3E0D6] ${
+            <span
+              aria-hidden="true"
+              className={`m-tap inline-flex min-h-[44px] items-center justify-center gap-1.5 text-[13px] font-bold text-[#7B1E3A] sm:order-1 sm:min-h-[46px] sm:rounded-full sm:border sm:border-[#7B1E3A] sm:bg-[#FBF3E8] sm:px-3 sm:text-sm sm:group-hover:bg-[#F3E0D6] ${
                 isCompactTwoCol
                   ? "w-full underline underline-offset-4 sm:no-underline"
-                  : "order-1 rounded-full border border-[#7B1E3A] bg-[#FBF3E8] px-3 text-sm hover:bg-[#F3E0D6]"
+                  : "order-1 rounded-full border border-[#7B1E3A] bg-[#FBF3E8] px-3 text-sm group-hover:bg-[#F3E0D6]"
               }`}
             >
               <Eye className="hidden h-4 w-4 shrink-0 sm:inline" aria-hidden="true" />
               <span>See All Looks</span>
-            </Link>
+            </span>
           </div>
         </div>
       </div>

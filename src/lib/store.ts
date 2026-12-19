@@ -1,20 +1,23 @@
 import { prisma } from "./prisma";
 import { ensureSeeded } from "./ensure-seeded";
+import { BRAND_DEFAULTS } from "./defaults";
+import type { StoreSettingsDTO } from "./types";
 
-export async function getPublicSettings() {
+export async function getPublicSettings(): Promise<StoreSettingsDTO> {
   await ensureSeeded();
   const settings = await prisma.storeSettings.upsert({
-    where: { id: "default" },
+    where: { id: BRAND_DEFAULTS.id },
     update: {},
     create: {
-      id: "default",
-      brandName: "Tanvi Collections",
-      tagline: "Wear your vibe.",
-      whatsappNumber: "916281827326",
-      adminPin: "630189",
-      currencySymbol: "₹",
-      boutiqueCity: "Nagaram, Secunderabad",
-      instagramUrl: "https://www.instagram.com/tanvi.__collections/",
+      id: BRAND_DEFAULTS.id,
+      brandName: BRAND_DEFAULTS.brandName,
+      tagline: BRAND_DEFAULTS.tagline,
+      whatsappNumber: BRAND_DEFAULTS.whatsappNumber,
+      boutiqueCity: BRAND_DEFAULTS.boutiqueCity,
+      instagramUrl: BRAND_DEFAULTS.instagramUrl,
+      shippingInfo: BRAND_DEFAULTS.shippingInfo,
+      returnsInfo: BRAND_DEFAULTS.returnsInfo,
+      paymentInfo: BRAND_DEFAULTS.paymentInfo,
     },
   });
 
@@ -23,9 +26,11 @@ export async function getPublicSettings() {
     brandName: settings.brandName,
     tagline: settings.tagline,
     whatsappNumber: settings.whatsappNumber,
-    currencySymbol: settings.currencySymbol,
     boutiqueCity: settings.boutiqueCity,
     instagramUrl: settings.instagramUrl,
+    shippingInfo: settings.shippingInfo,
+    returnsInfo: settings.returnsInfo,
+    paymentInfo: settings.paymentInfo,
   };
 }
 

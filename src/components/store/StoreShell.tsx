@@ -1,23 +1,65 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Image from "next/image";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Grid,
   Heart,
   MessageCircle,
   QrCode,
-  ShieldCheck,
   ShoppingBag,
+  X,
 } from "lucide-react";
 import { useCart } from "@/components/cart/CartProvider";
 import { CartDrawer } from "@/components/cart/CartDrawer";
+import { buildSareeAvailabilityMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
+import { useModalA11y } from "@/lib/use-modal-a11y";
+
+function QrScanTracker() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get("src") !== "qr") return;
+    try {
+      const key = `tanvi_qr_scanned_${pathname}`;
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, "1");
+    } catch {
+      // sessionStorage unavailable
+    }
+    fetch("/api/qr/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetPath: pathname }),
+    }).catch(() => {});
+  }, [pathname, searchParams]);
+
+  return null;
+}
 
 export function StoreShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { totalItems, savedIds, openDrawer, settings } = useCart();
+  const {
+    totalItems,
+    savedIds,
+    openDrawer,
+    settings,
+    snackbar,
+    dismissSnackbar,
+    activeSaree,
+  } = useCart();
   const [scrolled, setScrolled] = useState(false);
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const policyModalRef = useRef<HTMLDivElement | null>(null);
+
+  useModalA11y({
+    isOpen: policyOpen,
+    containerRef: policyModalRef,
+    onClose: () => setPolicyOpen(false),
+  });
 
   const isDetailPage = pathname.startsWith("/saree/");
 
@@ -28,16 +70,34 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const directWaUrl = `https://wa.me/${settings.whatsappNumber.replace(
-    /[^\d]/g,
-    ""
-  )}?text=${encodeURIComponent(
-    "Namaste Tanvi Collections! I am browsing your QR Saree Catalog and would like help choosing a saree."
-  )}`;
+  const directWaUrl = activeSaree
+    ? buildWhatsAppUrl(
+        settings.whatsappNumber,
+        buildSareeAvailabilityMessage({
+          title: activeSaree.title,
+          sku: activeSaree.sku,
+          slug: activeSaree.slug,
+          originUrl: typeof window !== "undefined" ? window.location.origin : "",
+          soldOut: !activeSaree.inStock,
+        })
+      )
+    : buildWhatsAppUrl(
+        settings.whatsappNumber,
+        "Namaste Tanvi Collections! I am browsing your QR Saree Catalog and would like pricing and availability help."
+      );
 
   const isCatalogActive = pathname === "/" || pathname.startsWith("/collections");
   const isCartActive = pathname === "/cart";
   const isQrActive = pathname === "/qr";
+
+  const handleShippingLink = () => {
+    const target = document.getElementById("shipping-returns");
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    setPolicyOpen(true);
+  };
 
   return (
     <div
@@ -47,7 +107,11 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
           : "pb-[calc(64px+env(safe-area-inset-bottom,0px)+16px)]"
       }`}
     >
-      {/* Compact Sticky Header (~56px mobile) */}
+      <Suspense fallback={null}>
+        <QrScanTracker />
+      </Suspense>
+
+      {/* Compact Sticky Header */}
       <header
         className={`sticky top-0 z-40 border-b border-[#A8864A]/35 bg-[#FBF3E8]/95 backdrop-blur-md transition-shadow duration-200 ${
           scrolled ? "shadow-[0_6px_20px_rgba(59,28,34,0.08)]" : ""
@@ -59,9 +123,13 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
             aria-label="Tanvi Collections home"
             className="flex min-w-0 items-center gap-2.5 sm:gap-3"
           >
-            <img
+            <Image
               src="/images/tanvi-logo.webp"
               alt="Tanvi Collections"
+              width={48}
+              height={48}
+              priority
+              sizes="(max-width: 640px) 36px, 48px"
               className="h-9 w-9 shrink-0 rounded-full border border-[#A8864A]/50 object-cover shadow-sm sm:h-12 sm:w-12"
             />
             <div className="min-w-0">
@@ -95,13 +163,6 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
             >
               QR Poster
             </Link>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 text-[#5F4347] transition hover:text-[#7B1E3A]"
-            >
-              <ShieldCheck className="h-4 w-4 text-[#A8864A]" />
-              Admin
-            </Link>
           </nav>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
@@ -122,7 +183,11 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
               href={directWaUrl}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Chat on WhatsApp with Tanvi Collections"
+              aria-label={
+                activeSaree
+                  ? `Ask about ${activeSaree.title} on WhatsApp`
+                  : "Chat on WhatsApp with Tanvi Collections"
+              }
               className="m-tap inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-[#187A43] px-3 text-sm font-bold text-white hover:bg-[#136336] sm:min-h-[42px] sm:px-4"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
@@ -134,15 +199,19 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
 
       <main>{children}</main>
 
-      {/* Boutique Maroon Footer (stacked cleanly on <= 480px) */}
+      {/* Boutique Maroon Footer */}
       <footer className="mt-12 border-t border-[#D1AE6E]/40 bg-[#3A121F] px-4 py-8 text-[#EAD7CC] sm:mt-16 sm:px-6 sm:py-10">
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto max-w-7xl space-y-5">
           <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3.5">
-              <img
+              <Image
                 src="/images/tanvi-logo.webp"
                 alt="Tanvi Collections"
-                className="h-12 w-12 rounded-full border border-[#D1AE6E]/55 sm:h-14 sm:w-14"
+                width={56}
+                height={56}
+                loading="lazy"
+                sizes="56px"
+                className="h-12 w-12 rounded-full border border-[#D1AE6E]/55 object-cover sm:h-14 sm:w-14"
               />
               <div>
                 <p className="font-serif-tanvi text-2xl font-semibold text-[#FBF3E8]">
@@ -154,7 +223,6 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            {/* 2-col 44px tap rows on mobile, horizontal wrap on desktop */}
             <div className="grid w-full grid-cols-2 gap-x-4 gap-y-1 text-sm font-semibold sm:flex sm:w-auto sm:flex-wrap sm:gap-5">
               <Link
                 href="/collections"
@@ -174,6 +242,13 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
               >
                 Boutique QR
               </Link>
+              <button
+                type="button"
+                onClick={handleShippingLink}
+                className="flex min-h-[44px] items-center text-left hover:text-[#D1AE6E] sm:min-h-0"
+              >
+                Shipping &amp; Returns
+              </button>
               <a
                 href={settings.instagramUrl}
                 target="_blank"
@@ -182,18 +257,109 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
               >
                 Instagram
               </a>
-              <Link
-                href="/admin"
-                className="col-span-2 mt-2 flex min-h-[44px] items-center border-t border-[#D1AE6E]/15 pt-2 text-xs text-[#C8A99D] hover:text-[#D1AE6E] sm:col-span-1 sm:mt-0 sm:min-h-0 sm:border-0 sm:pt-0 sm:text-sm"
-              >
-                Owner Admin
-              </Link>
             </div>
           </div>
+
+          <p className="border-t border-[#D1AE6E]/20 pt-4 text-xs text-[#DFC5B8]">
+            Privacy note: Your name and city are only used to answer your enquiry on WhatsApp.
+          </p>
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation (hidden on /saree/[slug] where Sticky Purchase Bar lives) */}
+      {/* Added to Bag Toast / Snackbar */}
+      {snackbar.visible && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed inset-x-3 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full border border-[#D1AE6E]/60 bg-[#3B1C22] px-4 py-2.5 text-sm text-[#FBF3E8] shadow-xl sm:bottom-6 ${
+            isDetailPage
+              ? "bottom-[calc(80px+env(safe-area-inset-bottom,0px))]"
+              : "bottom-[calc(72px+env(safe-area-inset-bottom,0px))]"
+          }`}
+        >
+          <span className="truncate font-semibold">
+            Added to bag · <span className="text-[#D1AE6E]">{snackbar.title}</span>
+          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={openDrawer}
+              className="m-tap rounded-full bg-[#D1AE6E] px-3 py-1.5 text-xs font-extrabold text-[#2B0D14]"
+            >
+              View Bag
+            </button>
+            <button
+              type="button"
+              onClick={dismissSnackbar}
+              aria-label="Dismiss notification"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#EAD7CC] hover:bg-white/10"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Shipping, Returns & Payment Modal (when invoked from non-detail pages) */}
+      {policyOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#3B1C22]/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setPolicyOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Shipping, Returns & Payment Information"
+        >
+          <div
+            ref={policyModalRef}
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-t-3xl border border-[#A8864A]/45 bg-[#FFFAF3] p-6 shadow-2xl focus:outline-none sm:rounded-3xl"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[#A8864A]/25 pb-3">
+              <h2 className="font-serif-tanvi text-2xl font-bold text-[#7B1E3A]">
+                Shipping, Returns &amp; Payment
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPolicyOpen(false)}
+                aria-label="Close shipping information"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#A8864A]/40 bg-[#FBF3E8] text-[#3B1C22]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4 text-sm text-[#3B1C22]">
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#7D602B]">
+                  Shipping
+                </p>
+                <p className="mt-1 leading-relaxed text-[#4D2A30]">
+                  {settings.shippingInfo}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#7D602B]">
+                  Returns &amp; Exchange
+                </p>
+                <p className="mt-1 leading-relaxed text-[#4D2A30]">
+                  {settings.returnsInfo}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#7D602B]">
+                  Payment
+                </p>
+                <p className="mt-1 leading-relaxed text-[#4D2A30]">
+                  {settings.paymentInfo}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Bottom Navigation */}
       {!isDetailPage && (
         <nav
           aria-label="Mobile navigation"
@@ -218,14 +384,14 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
             aria-label={`Saved sarees (${savedIds.length})`}
             className="m-tap relative flex min-h-[56px] flex-col items-center justify-center gap-1 py-2 text-xs font-bold text-[#5F4347]"
           >
-            <div className="relative">
+            <span className="relative">
               <Heart className="h-5 w-5" aria-hidden="true" />
               {savedIds.length > 0 && (
                 <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#7B1E3A] px-1 text-[10px] font-extrabold tabular-nums text-[#FBF3E8]">
                   {savedIds.length}
                 </span>
               )}
-            </div>
+            </span>
             <span>Saved</span>
           </Link>
 
@@ -239,20 +405,20 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
             {isCartActive && (
               <span className="absolute top-0 h-[3px] w-7 rounded-b-full bg-[#7B1E3A]" />
             )}
-            <div className="relative">
+            <span className="relative">
               <ShoppingBag className="h-5 w-5" aria-hidden="true" />
               {totalItems > 0 && (
                 <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#7B1E3A] px-1 text-[10px] font-extrabold tabular-nums text-[#FBF3E8]">
                   {totalItems}
                 </span>
               )}
-            </div>
+            </span>
             <span>Bag</span>
           </Link>
 
           <Link
             href="/qr"
-            aria-label="Boutique QR Code"
+            aria-label="Boutique QR"
             className={`m-tap relative flex min-h-[56px] flex-col items-center justify-center gap-1 py-2 text-xs font-bold ${
               isQrActive ? "text-[#7B1E3A]" : "text-[#5F4347]"
             }`}
@@ -261,7 +427,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
               <span className="absolute top-0 h-[3px] w-7 rounded-b-full bg-[#7B1E3A]" />
             )}
             <QrCode className="h-5 w-5" aria-hidden="true" />
-            <span>QR Code</span>
+            <span>QR</span>
           </Link>
         </nav>
       )}

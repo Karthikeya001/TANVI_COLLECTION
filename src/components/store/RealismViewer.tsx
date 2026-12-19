@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -10,16 +11,16 @@ import {
   Images,
   Maximize2,
   Play,
-  RotateCw,
-  Search,
+  RotateCcw,
   Share2,
   X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
 import type { SareeMediaDTO } from "@/lib/types";
+import { useModalA11y } from "@/lib/use-modal-a11y";
 
-type ViewerMode = "angles" | "360" | "zoom" | "video";
+type ViewerMode = "angles" | "video";
 
 const SLOT_LABELS: Record<string, string> = {
   FRONT: "Front Drape",
@@ -27,10 +28,10 @@ const SLOT_LABELS: Record<string, string> = {
   PALLU: "Open Pallu",
   PLEATS: "Waist Pleats",
   STAND: "Wooden Stand",
-  CLOSEUP: "10x Zari Zoom",
-  SPIN_GIF: "360° Turntable",
   VIDEO: "Drape Video",
 };
+
+const HIDDEN_SLOTS = new Set(["SPIN_GIF", "CLOSEUP"]);
 
 export function RealismViewer({
   title,
@@ -52,57 +53,108 @@ export function RealismViewer({
   onCloseLightboxExternal?: () => void;
 }) {
   const imageSlides = useMemo(
-    () => media.filter((m) => m.mediaType === "IMAGE" && m.slot !== "SPIN_GIF"),
-    [media]
-  );
-  const spinGif = useMemo(
-    () => media.find((m) => m.slot === "SPIN_GIF"),
+    () => media.filter((m) => m.mediaType === "IMAGE" && !HIDDEN_SLOTS.has(m.slot)),
     [media]
   );
   const videoItem = useMemo(
     () => media.find((m) => m.slot === "VIDEO" || m.mediaType === "VIDEO"),
     [media]
   );
-  const closeupItem = useMemo(
-    () =>
-      media.find((m) => m.slot === "CLOSEUP") ||
-      imageSlides[imageSlides.length - 1],
-    [media, imageSlides]
-  );
-
-  const scrubSequence = useMemo(() => {
-    const order = ["FRONT", "STAND", "PALLU", "BACK", "PLEATS"];
-    const ordered: SareeMediaDTO[] = [];
-    for (const s of order) {
-      const found = imageSlides.find((m) => m.slot === s);
-      if (found) ordered.push(found);
-    }
-    for (const m of imageSlides) {
-      if (!ordered.some((o) => o.id === m.id)) ordered.push(m);
-    }
-    return ordered;
-  }, [imageSlides]);
 
   const [mode, setMode] = useState<ViewerMode>("angles");
   const [activeIdx, setActiveIdx] = useState(0);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
-  const [lightboxZoom, setLightboxZoom] = useState(1);
 
-  // Sync external lightbox trigger (from "Look from Every Angle")
+  // Lightbox Zoom & Pan State (transform: translate3d(x, y, 0) scale(scale))
+  const [transform, setTransform] = useState({ scale: 1, x: 0, y: 0 });
+  const [isGesturing, setIsGesturing] = useState(false);
+
+  const lightboxRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartRef = useRef<{
+    dist: number;
+    scale: number;
+    x: number;
+    y: number;
+    midX: number;
+    midY: number;
+  } | null>(null);
+  const panStartRef = useRef<{
+    x: number;
+    y: number;
+    tx: number;
+    ty: number;
+  } | null>(null);
+  const lastTapRef = useRef<number>(0);
+
+  const resetZoom = useCallback(() => {
+    setTransform({ scale: 1, x: 0, y: 0 });
+  }, []);
+
+  const clampPan = useCallback((x: number, y: number, scale: number) => {
+    if (scale <= 1) return { x: 0, y: 0 };
+    const rect = stageRef.current?.getBoundingClientRect();
+    const maxX = rect ? ((scale - 1) * rect.width) / 2 : 300;
+    const maxY = rect ? ((scale - 1) * rect.height) / 2 : 300;
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(-maxY, Math.min(maxY, y)),
+    };
+  }, []);
+
+  const closeLightbox = useCallback(() => {
+    setFullscreenOpen(false);
+    resetZoom();
+    onCloseLightboxExternal?.();
+  }, [onCloseLightboxExternal, resetZoom]);
+
+  useModalA11y({
+    isOpen: fullscreenOpen,
+    containerRef: lightboxRef,
+    onClose: closeLightbox,
+  });
+
+  // Sync external lightbox trigger
   useEffect(() => {
     if (typeof lightboxIdxExternal === "number" && lightboxIdxExternal >= 0) {
       setMode("angles");
       setActiveIdx(Math.min(lightboxIdxExternal, Math.max(0, imageSlides.length - 1)));
-      setLightboxZoom(1);
+      resetZoom();
       setFullscreenOpen(true);
     }
-  }, [lightboxIdxExternal, imageSlides.length]);
+  }, [lightboxIdxExternal, imageSlides.length, resetZoom]);
 
-  const closeLightbox = () => {
-    setFullscreenOpen(false);
-    setLightboxZoom(1);
-    onCloseLightboxExternal?.();
-  };
+  // Arrow key navigation + next/prev image preloading when lightbox open
+  useEffect(() => {
+    if (!fullscreenOpen || imageSlides.length === 0) return;
+
+    const preloadIndices = [
+      (activeIdx + 1) % imageSlides.length,
+      (activeIdx - 1 + imageSlides.length) % imageSlides.length,
+    ];
+    preloadIndices.forEach((idx) => {
+      const slide = imageSlides[idx];
+      if (slide?.url) {
+        const img = new window.Image();
+        img.src = slide.url;
+      }
+    });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft" && imageSlides.length > 1) {
+        e.preventDefault();
+        resetZoom();
+        setActiveIdx((i) => (i - 1 + imageSlides.length) % imageSlides.length);
+      } else if (e.key === "ArrowRight" && imageSlides.length > 1) {
+        e.preventDefault();
+        resetZoom();
+        setActiveIdx((i) => (i + 1) % imageSlides.length);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fullscreenOpen, activeIdx, imageSlides, resetZoom]);
 
   // Auto-scroll active thumbnail into view
   const thumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -113,80 +165,133 @@ export function RealismViewer({
     }
   }, [activeIdx]);
 
-  // Swipe gestures for main gallery & lightbox
+  // Main gallery swipe gestures (1x horizontal slide)
   const swipeStartX = useRef<number | null>(null);
-  const handleTouchStart = (e: React.TouchEvent) => {
+  const handleMainTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 1) {
       swipeStartX.current = e.touches[0].clientX;
     }
   };
-  const handleTouchEnd = (e: React.TouchEvent) => {
+  const handleMainTouchEnd = (e: React.TouchEvent) => {
     if (swipeStartX.current === null || e.changedTouches.length === 0) return;
     const dx = e.changedTouches[0].clientX - swipeStartX.current;
     swipeStartX.current = null;
     if (Math.abs(dx) > 42 && imageSlides.length > 1) {
-      if (dx < 0) {
-        setActiveIdx((i) => (i + 1) % imageSlides.length);
-      } else {
-        setActiveIdx((i) => (i - 1 + imageSlides.length) % imageSlides.length);
-      }
+      setActiveIdx((i) =>
+        dx < 0 ? (i + 1) % imageSlides.length : (i - 1 + imageSlides.length) % imageSlides.length
+      );
     }
   };
 
-  // 360 Interactive Drag State
-  const [spinModeType, setSpinModeType] = useState<"gif" | "scrub">(
-    spinGif ? "gif" : "scrub"
-  );
-  const [scrubProgress, setScrubProgress] = useState(0);
-  const dragStartX = useRef<number | null>(null);
-  const dragStartProgress = useRef(0);
+  // Lightbox Pointer Gestures: 2-finger pinch zoom + 1-finger pan or swipe + double-tap
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    setIsGesturing(true);
 
-  // 10x Loupe State
-  const [zoomLevel, setZoomLevel] = useState<number>(3);
-  const [loupePos, setLoupePos] = useState({ x: 50, y: 50 });
-  const [loupeActive, setLoupeActive] = useState(false);
+    if (pointersRef.current.size === 2) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      pinchStartRef.current = {
+        dist,
+        scale: transform.scale,
+        x: transform.x,
+        y: transform.y,
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+      };
+      panStartRef.current = null;
+    } else if (pointersRef.current.size === 1) {
+      panStartRef.current = {
+        x: e.clientX,
+        y: e.clientY,
+        tx: transform.x,
+        ty: transform.y,
+      };
+    }
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 2 && pinchStartRef.current) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      const ratio = dist / pinchStartRef.current.dist;
+      const nextScale = Math.max(1, Math.min(4, pinchStartRef.current.scale * ratio));
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const dx = midX - pinchStartRef.current.midX;
+      const dy = midY - pinchStartRef.current.midY;
+      const clamped = clampPan(
+        pinchStartRef.current.x + dx,
+        pinchStartRef.current.y + dy,
+        nextScale
+      );
+      setTransform({ scale: nextScale, x: clamped.x, y: clamped.y });
+    } else if (pointersRef.current.size === 1 && panStartRef.current && transform.scale > 1) {
+      const dx = e.clientX - panStartRef.current.x;
+      const dy = e.clientY - panStartRef.current.y;
+      const clamped = clampPan(
+        panStartRef.current.tx + dx,
+        panStartRef.current.ty + dy,
+        transform.scale
+      );
+      setTransform((prev) => ({ ...prev, x: clamped.x, y: clamped.y }));
+    }
+  };
+
+  const handleStagePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = panStartRef.current;
+    const wasSingle = pointersRef.current.size === 1;
+    pointersRef.current.delete(e.pointerId);
+
+    if (pointersRef.current.size < 2) {
+      pinchStartRef.current = null;
+    }
+
+    if (wasSingle && start) {
+      const dx = e.clientX - start.x;
+      const dy = e.clientY - start.y;
+      const movedDist = Math.hypot(dx, dy);
+
+      if (movedDist < 10) {
+        // Check double-tap to zoom in/out
+        const now = Date.now();
+        if (now - lastTapRef.current < 300) {
+          lastTapRef.current = 0;
+          if (transform.scale > 1) {
+            resetZoom();
+          } else {
+            const rect = stageRef.current?.getBoundingClientRect();
+            const offsetX = rect ? (rect.left + rect.width / 2 - e.clientX) * 1.1 : 0;
+            const offsetY = rect ? (rect.top + rect.height / 2 - e.clientY) * 1.1 : 0;
+            const clamped = clampPan(offsetX, offsetY, 2.4);
+            setTransform({ scale: 2.4, x: clamped.x, y: clamped.y });
+          }
+        } else {
+          lastTapRef.current = now;
+        }
+      } else if (transform.scale <= 1.05 && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) && imageSlides.length > 1) {
+        resetZoom();
+        setActiveIdx((i) =>
+          dx < 0 ? (i + 1) % imageSlides.length : (i - 1 + imageSlides.length) % imageSlides.length
+        );
+      }
+    }
+
+    if (pointersRef.current.size === 0) {
+      panStartRef.current = null;
+      setIsGesturing(false);
+    }
+  };
 
   // Video Slow-Mo State
   const [slowMo, setSlowMo] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const activeSlide = imageSlides[activeIdx] || imageSlides[0];
-  const scrubIdx =
-    scrubSequence.length > 0
-      ? Math.min(
-          scrubSequence.length - 1,
-          Math.floor((scrubProgress / 100) * scrubSequence.length)
-        )
-      : 0;
-  const activeScrubSlide = scrubSequence[scrubIdx] || activeSlide;
-
-  const handleScrubPointerDown = (e: React.PointerEvent) => {
-    dragStartX.current = e.clientX;
-    dragStartProgress.current = scrubProgress;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-
-  const handleScrubPointerMove = (e: React.PointerEvent) => {
-    if (dragStartX.current === null) return;
-    const dx = e.clientX - dragStartX.current;
-    const next = (dragStartProgress.current + dx * 0.45 + 100) % 100;
-    setScrubProgress(next < 0 ? next + 100 : next);
-  };
-
-  const handleScrubPointerUp = () => {
-    dragStartX.current = null;
-  };
-
-  const updateLoupeFromClient = (
-    el: HTMLElement,
-    clientX: number,
-    clientY: number
-  ) => {
-    const rect = el.getBoundingClientRect();
-    const x = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-    const y = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
-    setLoupePos({ x, y });
-  };
 
   const toggleVideoSpeed = () => {
     const next = !slowMo;
@@ -208,18 +313,21 @@ export function RealismViewer({
       <div className="tanvi-niche overflow-hidden rounded-2xl p-1.5 sm:p-2.5">
         {mode === "angles" && activeSlide && (
           <div
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
+            onTouchStart={handleMainTouchStart}
+            onTouchEnd={handleMainTouchEnd}
             className="relative aspect-[4/5] max-h-[62vh] w-full overflow-hidden rounded-xl bg-[#F4E4D8] sm:aspect-[3/4] sm:max-h-none"
           >
-            <img
+            <Image
               src={activeSlide.url}
               alt={`${activeLabel} - ${title}`}
-              className="h-full w-full cursor-zoom-in object-cover object-top"
+              fill
+              priority={activeIdx === 0}
+              loading={activeIdx === 0 ? "eager" : "lazy"}
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="cursor-zoom-in object-cover object-top"
               onClick={() => setFullscreenOpen(true)}
             />
 
-            {/* Bottom readability gradient for label + counter */}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#1E0A10]/65 via-[#1E0A10]/20 to-transparent" />
 
             {/* Mobile Overlaid Top-Left Back + Top-Right Share & Save */}
@@ -269,18 +377,16 @@ export function RealismViewer({
               )}
             </div>
 
-            {/* Bottom-Left Look Label + Bottom-Right Counter */}
-            <div className="absolute bottom-3 left-3 rounded-full bg-[#240B13]/80 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#FBF3E8] backdrop-blur-sm sm:top-3 sm:bottom-auto sm:px-3.5 sm:py-1.5 sm:text-xs">
+            <div className="absolute bottom-3 left-3 rounded-full bg-[#240B13]/80 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#FBF3E8] backdrop-blur-sm sm:bottom-auto sm:top-3 sm:px-3.5 sm:py-1.5 sm:text-xs">
               {activeLabel}
             </div>
 
-            <div className="absolute bottom-3 right-3 flex items-center gap-2 sm:top-3 sm:bottom-auto">
+            <div className="absolute bottom-3 right-3 flex items-center gap-2 sm:bottom-auto sm:top-3">
               <span className="rounded-full bg-[#FBF3E8]/92 px-3 py-1 text-xs font-extrabold tabular-nums text-[#3B1C22] shadow-sm sm:py-1.5">
                 {activeIdx + 1} / {imageSlides.length}
               </span>
             </div>
 
-            {/* Prev / Next 40px Semi-Transparent Arrows */}
             {imageSlides.length > 1 && (
               <>
                 <button
@@ -308,7 +414,6 @@ export function RealismViewer({
               </>
             )}
 
-            {/* Desktop Full Screen Button (Mobile taps image directly) */}
             <button
               type="button"
               onClick={() => setFullscreenOpen(true)}
@@ -318,160 +423,6 @@ export function RealismViewer({
               <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>View Full Screen</span>
             </button>
-          </div>
-        )}
-
-        {mode === "360" && (
-          <div className="space-y-3">
-            {spinGif && (
-              <div className="flex justify-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setSpinModeType("gif")}
-                  className={`m-tap min-h-[38px] rounded-full px-4 py-1.5 text-xs font-bold ${
-                    spinModeType === "gif"
-                      ? "bg-[#7B1E3A] text-[#FBF3E8]"
-                      : "bg-[#FBF3E8] text-[#3B1C22]"
-                  }`}
-                >
-                  Auto 360° Turntable
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSpinModeType("scrub")}
-                  className={`m-tap min-h-[38px] rounded-full px-4 py-1.5 text-xs font-bold ${
-                    spinModeType === "scrub"
-                      ? "bg-[#7B1E3A] text-[#FBF3E8]"
-                      : "bg-[#FBF3E8] text-[#3B1C22]"
-                  }`}
-                >
-                  Drag Angle Scrub
-                </button>
-              </div>
-            )}
-
-            {spinGif && spinModeType === "gif" ? (
-              <div className="relative aspect-[4/5] max-h-[62vh] w-full overflow-hidden rounded-xl bg-[#F4E4D8] sm:aspect-[3/4] sm:max-h-none">
-                <img
-                  src={spinGif.url}
-                  alt={`360° Turntable - ${title}`}
-                  className="h-full w-full object-cover object-top"
-                />
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#3B1C22]/85 px-4 py-1.5 text-xs font-bold text-[#FBF3E8] backdrop-blur-sm">
-                  Continuous 360° Turntable Preview
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div
-                  onPointerDown={handleScrubPointerDown}
-                  onPointerMove={handleScrubPointerMove}
-                  onPointerUp={handleScrubPointerUp}
-                  onPointerCancel={handleScrubPointerUp}
-                  className="relative aspect-[4/5] max-h-[62vh] w-full cursor-ew-resize touch-none select-none overflow-hidden rounded-xl bg-[#F4E4D8] sm:aspect-[3/4] sm:max-h-none"
-                >
-                  {activeScrubSlide && (
-                    <img
-                      src={activeScrubSlide.url}
-                      alt={`${activeScrubSlide.label || "360 view"} - ${title}`}
-                      draggable={false}
-                      className="h-full w-full object-cover object-top"
-                    />
-                  )}
-                  <div className="absolute left-3 top-3 rounded-full bg-[#3B1C22]/85 px-3 py-1.5 text-xs font-bold tabular-nums text-[#FBF3E8]">
-                    {activeScrubSlide?.label ||
-                      SLOT_LABELS[activeScrubSlide?.slot || ""] ||
-                      "Angle"}{" "}
-                    · {Math.round((scrubProgress / 100) * 360)}°
-                  </div>
-                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#3B1C22]/85 px-4 py-1.5 text-xs font-bold text-[#FBF3E8]">
-                    ← Drag left or right to rotate →
-                  </div>
-                </div>
-
-                <div className="px-2 pb-1">
-                  <input
-                    type="range"
-                    min={0}
-                    max={99}
-                    value={Math.round(scrubProgress)}
-                    onChange={(e) => setScrubProgress(Number(e.target.value))}
-                    aria-label="Rotate 360 degrees"
-                    className="w-full accent-[#7B1E3A]"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {mode === "zoom" && closeupItem && (
-          <div className="space-y-3">
-            <div
-              onMouseEnter={() => setLoupeActive(true)}
-              onMouseLeave={() => setLoupeActive(false)}
-              onMouseMove={(e) =>
-                updateLoupeFromClient(e.currentTarget, e.clientX, e.clientY)
-              }
-              onTouchStart={(e) => {
-                setLoupeActive(true);
-                if (e.touches[0]) {
-                  updateLoupeFromClient(
-                    e.currentTarget,
-                    e.touches[0].clientX,
-                    e.touches[0].clientY
-                  );
-                }
-              }}
-              onTouchMove={(e) => {
-                if (e.touches[0]) {
-                  updateLoupeFromClient(
-                    e.currentTarget,
-                    e.touches[0].clientX,
-                    e.touches[0].clientY
-                  );
-                }
-              }}
-              className="relative aspect-[4/5] max-h-[62vh] w-full cursor-crosshair touch-none overflow-hidden rounded-xl bg-[#F4E4D8] sm:aspect-[3/4] sm:max-h-none"
-            >
-              <img
-                src={closeupItem.url}
-                alt={`10x Zari Zoom - ${title}`}
-                className="h-full w-full object-cover transition-transform duration-150"
-                style={{
-                  transform: loupeActive ? `scale(${zoomLevel})` : "scale(1.15)",
-                  transformOrigin: `${loupePos.x}% ${loupePos.y}%`,
-                }}
-              />
-              <div className="pointer-events-none absolute left-3 top-3 rounded-full bg-[#3B1C22]/85 px-3.5 py-1.5 text-xs font-bold text-[#FBF3E8]">
-                Move finger or cursor to inspect weave
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1">
-              <span className="text-xs font-bold text-[#5F4347]">
-                Zoom Strength:
-              </span>
-              <div className="flex gap-2">
-                {[2, 3.5, 5].map((z) => (
-                  <button
-                    key={z}
-                    type="button"
-                    onClick={() => {
-                      setZoomLevel(z);
-                      setLoupeActive(true);
-                    }}
-                    className={`m-tap min-h-[38px] rounded-full px-3.5 py-1 text-xs font-bold ${
-                      zoomLevel === z && loupeActive
-                        ? "bg-[#7B1E3A] text-[#FBF3E8]"
-                        : "border border-[#A8864A]/45 bg-[#FBF3E8] text-[#3B1C22]"
-                    }`}
-                  >
-                    {z}x Zoom
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         )}
 
@@ -502,32 +453,22 @@ export function RealismViewer({
                   Real Motion Drape Video Coming Soon
                 </h4>
                 <p className="mt-2 max-w-xs text-sm text-[#EAD7CC]">
-                  Inspect all {imageSlides.length} studio angles,{" "}
-                  {spinGif ? "the 360° turntable," : "360° rotate,"} and 10x zari zoom now—or request a live WhatsApp video check below.
+                  Inspect all {imageSlides.length} studio angles now—or request a live WhatsApp daylight video check below.
                 </p>
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setMode("360")}
-                    className="m-tap min-h-[42px] rounded-full bg-[#D1AE6E] px-4 py-2 text-xs font-extrabold text-[#2B0D14]"
-                  >
-                    Open 360° Rotate
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMode("zoom")}
-                    className="m-tap min-h-[42px] rounded-full border border-[#D1AE6E]/60 px-4 py-2 text-xs font-bold text-[#FBF3E8]"
-                  >
-                    Open 10x Zari Zoom
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setMode("angles")}
+                  className="m-tap mt-4 min-h-[42px] rounded-full bg-[#D1AE6E] px-5 py-2 text-xs font-extrabold text-[#2B0D14]"
+                >
+                  Back to All Looks
+                </button>
               </div>
             )}
           </div>
         )}
       </div>
 
-      {/* Dot indicators under gallery (Angles mode, max 6 dots) */}
+      {/* Dot indicators under gallery */}
       {mode === "angles" && imageSlides.length > 1 && (
         <div className="flex items-center justify-center gap-1.5 sm:hidden" aria-label="Gallery slide indicators">
           {imageSlides.slice(0, 6).map((m, idx) => (
@@ -544,64 +485,40 @@ export function RealismViewer({
         </div>
       )}
 
-      {/* Mode Switcher: Single-line Horizontal Segmented Scroller on Mobile, 4-col on Desktop */}
-      <div className="m-no-scrollbar m-edge-fade flex snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto pr-5 sm:grid sm:grid-cols-4 sm:overflow-visible sm:pr-0">
-        <button
-          type="button"
-          onClick={() => setMode("angles")}
-          className={`m-tap flex min-h-[40px] shrink-0 snap-start items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-bold sm:min-h-[46px] sm:rounded-xl sm:px-3 sm:text-sm ${
-            mode === "angles"
-              ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
-              : "border-[#A8864A]/45 bg-[#FFFAF3] text-[#3B1C22] hover:bg-[#F3E0D6]"
-          }`}
-        >
-          <Images className="h-4 w-4" aria-hidden="true" />
-          <span>All Looks ({imageSlides.length})</span>
-        </button>
+      {/* Mode Switcher */}
+      {videoItem && (
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setMode("angles")}
+            className={`m-tap flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border px-3.5 text-xs font-bold sm:min-h-[46px] sm:rounded-xl sm:text-sm ${
+              mode === "angles"
+                ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
+                : "border-[#A8864A]/45 bg-[#FFFAF3] text-[#3B1C22] hover:bg-[#F3E0D6]"
+            }`}
+          >
+            <Images className="h-4 w-4" aria-hidden="true" />
+            <span>All Looks ({imageSlides.length})</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setMode("360")}
-          className={`m-tap flex min-h-[40px] shrink-0 snap-start items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-bold sm:min-h-[46px] sm:rounded-xl sm:px-3 sm:text-sm ${
-            mode === "360"
-              ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
-              : "border-[#A8864A]/45 bg-[#FFFAF3] text-[#3B1C22] hover:bg-[#F3E0D6]"
-          }`}
-        >
-          <RotateCw className="h-4 w-4" aria-hidden="true" />
-          <span>360° Rotate</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setMode("video")}
+            className={`m-tap flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border px-3.5 text-xs font-bold sm:min-h-[46px] sm:rounded-xl sm:text-sm ${
+              mode === "video"
+                ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
+                : "border-[#A8864A]/45 bg-[#FFFAF3] text-[#3B1C22] hover:bg-[#F3E0D6]"
+            }`}
+          >
+            <Play className="h-4 w-4" aria-hidden="true" />
+            <span>Drape Video</span>
+          </button>
+        </div>
+      )}
 
-        <button
-          type="button"
-          onClick={() => setMode("zoom")}
-          className={`m-tap flex min-h-[40px] shrink-0 snap-start items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-bold sm:min-h-[46px] sm:rounded-xl sm:px-3 sm:text-sm ${
-            mode === "zoom"
-              ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
-              : "border-[#A8864A]/45 bg-[#FFFAF3] text-[#3B1C22] hover:bg-[#F3E0D6]"
-          }`}
-        >
-          <Search className="h-4 w-4" aria-hidden="true" />
-          <span>10x Zari Zoom</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMode("video")}
-          className={`m-tap flex min-h-[40px] shrink-0 snap-start items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-bold sm:min-h-[46px] sm:rounded-xl sm:px-3 sm:text-sm ${
-            mode === "video"
-              ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
-              : "border-[#A8864A]/45 bg-[#FFFAF3] text-[#3B1C22] hover:bg-[#F3E0D6]"
-          }`}
-        >
-          <Play className="h-4 w-4" aria-hidden="true" />
-          <span>Drape Video</span>
-        </button>
-      </div>
-
-      {/* Horizontal Scroll-Snap Thumbnail Row on Mobile (72x92px), 6-col Grid on Desktop */}
+      {/* Thumbnails */}
       {imageSlides.length > 0 && (
-        <div className="m-no-scrollbar flex snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-6 sm:overflow-visible">
+        <div className="m-no-scrollbar flex snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-5 sm:overflow-visible">
           {imageSlides.map((m, idx) => {
             const selected = mode === "angles" && activeIdx === idx;
             const label = m.label || SLOT_LABELS[m.slot] || m.slot;
@@ -623,11 +540,14 @@ export function RealismViewer({
                     : "border-[#A8864A]/35 bg-[#FFFAF3] hover:border-[#7B1E3A]/60"
                 }`}
               >
-                <div className="h-[92px] w-full overflow-hidden rounded-lg bg-[#F4E4D8] sm:aspect-[3/4] sm:h-auto">
-                  <img
+                <div className="relative h-[92px] w-full overflow-hidden rounded-lg bg-[#F4E4D8] sm:aspect-[3/4] sm:h-auto">
+                  <Image
                     src={m.url}
                     alt={`${label} - ${title}`}
-                    className="h-full w-full object-cover object-top transition group-hover:scale-105"
+                    fill
+                    loading="lazy"
+                    sizes="90px"
+                    className="object-cover object-top transition group-hover:scale-105"
                   />
                 </div>
                 <span className="mt-1 block truncate text-center text-[11px] font-bold text-[#3B1C22]">
@@ -639,19 +559,19 @@ export function RealismViewer({
         </div>
       )}
 
-      {/* Fullscreen Lightbox Modal (Swipe + Zoom Controls) */}
+      {/* Fullscreen Lightbox Modal with Focus Trap, Esc, Arrow Keys, Pinch-Zoom & Pan */}
       {fullscreenOpen && activeSlide && (
         <div
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#1B090F]/95 p-4"
+          ref={lightboxRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#1B090F]/95 p-4 focus:outline-none"
           onClick={closeLightbox}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
           role="dialog"
           aria-modal="true"
           aria-label="Fullscreen saree gallery"
         >
           <div
-            className="absolute inset-x-4 top-4 flex items-center justify-between"
+            className="z-20 flex w-full max-w-4xl items-center justify-between"
             onClick={(e) => e.stopPropagation()}
           >
             <span className="rounded-full bg-[#3B1C22] px-3.5 py-1.5 text-xs font-bold tabular-nums text-[#FBF3E8]">
@@ -659,16 +579,30 @@ export function RealismViewer({
             </span>
 
             <div className="flex items-center gap-2">
+              {transform.scale > 1 && (
+                <button
+                  type="button"
+                  onClick={resetZoom}
+                  aria-label="Reset zoom"
+                  className="m-tap flex h-11 w-11 items-center justify-center rounded-full bg-[#FBF3E8] text-[#3B1C22]"
+                >
+                  <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setLightboxZoom((z) => (z > 1 ? 1 : 2.2))}
-                aria-label={lightboxZoom > 1 ? "Zoom out" : "Zoom in"}
+                onClick={() =>
+                  setTransform((prev) =>
+                    prev.scale > 1 ? { scale: 1, x: 0, y: 0 } : { scale: 2.2, x: 0, y: 0 }
+                  )
+                }
+                aria-label={transform.scale > 1 ? "Zoom out" : "Zoom in"}
                 className="m-tap flex h-11 w-11 items-center justify-center rounded-full bg-[#FBF3E8] text-[#3B1C22]"
               >
-                {lightboxZoom > 1 ? (
-                  <ZoomOut className="h-5 w-5" />
+                {transform.scale > 1 ? (
+                  <ZoomOut className="h-5 w-5" aria-hidden="true" />
                 ) : (
-                  <ZoomIn className="h-5 w-5" />
+                  <ZoomIn className="h-5 w-5" aria-hidden="true" />
                 )}
               </button>
               <button
@@ -677,33 +611,48 @@ export function RealismViewer({
                 aria-label="Close fullscreen"
                 className="m-tap flex h-11 w-11 items-center justify-center rounded-full bg-[#FBF3E8] text-[#3B1C22]"
               >
-                <X className="h-6 w-6" />
+                <X className="h-6 w-6" aria-hidden="true" />
               </button>
             </div>
           </div>
 
           <div
-            className="flex max-h-[76vh] w-full items-center justify-center overflow-auto"
+            ref={stageRef}
             onClick={(e) => e.stopPropagation()}
+            onPointerDown={handleStagePointerDown}
+            onPointerMove={handleStagePointerMove}
+            onPointerUp={handleStagePointerUp}
+            onPointerCancel={handleStagePointerUp}
+            className="relative my-3 flex h-[72vh] w-full max-w-4xl touch-none select-none items-center justify-center overflow-hidden rounded-xl"
           >
-            <img
-              src={activeSlide.url}
-              alt={`${activeLabel} - ${title}`}
-              onClick={() => setLightboxZoom((z) => (z > 1 ? 1 : 2))}
-              className="max-h-[74vh] w-auto max-w-full cursor-zoom-in rounded-xl object-contain transition-transform duration-200"
-              style={{ transform: `scale(${lightboxZoom})` }}
-            />
+            <div
+              className={`relative h-full w-full ${
+                isGesturing ? "transition-none" : "transition-transform duration-200"
+              }`}
+              style={{
+                transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
+              }}
+            >
+              <Image
+                src={activeSlide.url}
+                alt={`${activeLabel} - ${title}`}
+                fill
+                sizes="95vw"
+                draggable={false}
+                className="rounded-xl object-contain"
+              />
+            </div>
           </div>
 
           {imageSlides.length > 1 && (
             <div
-              className="mt-4 flex items-center gap-3"
+              className="z-20 flex items-center gap-3"
               onClick={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
                 onClick={() => {
-                  setLightboxZoom(1);
+                  resetZoom();
                   setActiveIdx(
                     (i) => (i - 1 + imageSlides.length) % imageSlides.length
                   );
@@ -716,7 +665,7 @@ export function RealismViewer({
               <button
                 type="button"
                 onClick={() => {
-                  setLightboxZoom(1);
+                  resetZoom();
                   setActiveIdx((i) => (i + 1) % imageSlides.length);
                 }}
                 aria-label="Next fullscreen photo"

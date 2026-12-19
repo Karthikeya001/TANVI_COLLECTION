@@ -1,30 +1,28 @@
 # Tanvi Collections
 
-Tanvi Collections is a saree boutique storefront built with Next.js. Customers can browse the catalogue, view saree details, add items to a cart, and send an enquiry through WhatsApp. The admin portal provides tools to manage store content.
+Tanvi Collections is a mobile-first saree boutique storefront and live QR catalog built with Next.js 15, React 19, Prisma (PostgreSQL), and Tailwind CSS 4. Shoppers inspect multi-angle saree photography, verify exact measurements, curate a bag, and enquire for pricing & ordering in 1 click on WhatsApp.
 
 ## Features
 
-- Saree catalogue with collections, product details, and product media
-- Cart and WhatsApp enquiry flow
-- Admin portal for catalogue and store settings
-- QR code page for sharing the storefront
-- Prisma-backed SQLite database
+- Multi-angle saree gallery with fullscreen lightbox (pinch-zoom & swipe), drape measurements, and optional video
+- Shortlist Saree Bag & saved sarees with server-side stock validation
+- Zero-form 1-click WhatsApp enquiry composer with guided customer question chips
+- Private `/admin` owner portal for catalog CRUD, availability, storefront policies, QR hang-tag generation, and analytics
+- Printable/downloadable Branded QR Poster at `/qr`
 
-## Tech stack
+## Tech Stack
 
-- Next.js 15 and React 19
-- TypeScript
-- Prisma ORM with SQLite
-- Tailwind CSS 4
+- Next.js 15 (App Router) & React 19
+- TypeScript & Tailwind CSS 4
+- Prisma ORM with PostgreSQL
+- Vercel Blob for uploaded saree photography/video
 
 ## Requirements
 
 - Node.js 22.6 or newer
-- npm
+- PostgreSQL 15+ database (e.g. Prisma Postgres / Neon)
 
-Node.js 22.6+ is needed for the seed script's built-in TypeScript support.
-
-## Getting started
+## Getting Started
 
 1. Install dependencies:
 
@@ -32,23 +30,20 @@ Node.js 22.6+ is needed for the seed script's built-in TypeScript support.
    npm ci
    ```
 
-2. Create a `.env` file in the project root:
+2. Create a `.env` (or `.env.local`) file from `.env.example`:
 
-   ```env
-   DATABASE_URL="file:./dev.db"
-   ADMIN_SECRET="replace-with-a-long-random-secret"
+   ```bash
+   cp .env.example .env
    ```
 
-   `DATABASE_URL` points to the local SQLite database. `ADMIN_SECRET` is used to sign admin sessions; use a unique, private value and keep `.env` out of source control.
+   Populate `DATABASE_URL` (PostgreSQL), a 32+ char `ADMIN_SECRET`, `ADMIN_BOOTSTRAP_PASSWORD`, and optionally `BLOB_READ_WRITE_TOKEN` and `NEXT_PUBLIC_SITE_URL`.
 
-3. Create the database tables and load the sample catalogue:
+3. Push the PostgreSQL schema and seed sample sarees:
 
    ```bash
    npm run db:push
    npm run db:seed
    ```
-
-   The seed script initializes sample products and store settings. Run it on a fresh database; it also resets some settings when run again.
 
 4. Start the development server:
 
@@ -58,29 +53,8 @@ Node.js 22.6+ is needed for the seed script's built-in TypeScript support.
 
    Open [http://localhost:3000](http://localhost:3000).
 
-## Routes
+## Vercel Deployment Notes
 
-| Route | Description |
-| --- | --- |
-| `/` | Storefront and catalogue |
-| `/collections` | Collections |
-| `/saree/[slug]` | Saree details |
-| `/cart` | Cart and enquiry |
-| `/qr` | Store QR code |
-| `/admin` | Admin portal |
-
-## Useful commands
-
-```bash
-npm run dev       # Start the development server
-npm run build     # Build for production
-npm run start     # Serve the production build
-npm run db:push   # Apply the Prisma schema to the database
-npm run db:seed   # Load sample store data
-```
-
-## Deployment notes
-
-- Set `DATABASE_URL` and a strong, unique `ADMIN_SECRET` in the deployment environment. Never commit `.env` or paste secret values into the README.
-- The database uses SQLite. Production hosting must provide persistent storage for the database file.
-- Review the seeded admin and store settings, and replace any sample values before exposing the admin portal publicly.
+- Link your Vercel project with Prisma Postgres (`DATABASE_URL`) and Vercel Blob (`BLOB_READ_WRITE_TOKEN`).
+- Set `ADMIN_SECRET` (>= 32 random chars), `ADMIN_BOOTSTRAP_PASSWORD`, and `NEXT_PUBLIC_SITE_URL` in Vercel Project Settings -> Environment Variables.
+- On build (`npm run build`), `scripts/vercel-build.mjs` runs `prisma generate`, applies `prisma db push` when `DATABASE_URL` starts with `postgres`, and builds Next.js.

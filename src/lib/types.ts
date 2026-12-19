@@ -4,9 +4,7 @@ export type MediaSlot =
   | "PALLU"
   | "PLEATS"
   | "STAND"
-  | "CLOSEUP"
-  | "VIDEO"
-  | "SPIN_GIF";
+  | "VIDEO";
 
 export interface SareeMediaDTO {
   id: string;
@@ -34,22 +32,22 @@ export interface SareeDTO {
   title: string;
   collectionId: string;
   collection?: CollectionDTO;
-  price: number;
-  originalPrice: number | null;
   fabric: string;
   zariWork: string;
   colorTone: string;
   weightGrams: number;
   careInstructions: string;
-  lengthMeters: string;
-  widthMeters: string;
-  blouseMeters: string;
+  lengthMeters: number;
+  widthMeters: number;
+  blouseMeters: number;
   blouseNote: string;
   description: string;
   inStock: boolean;
+  stockQty: number;
   isFeatured: boolean;
   viewsCount: number;
   whatsappClicks: number;
+  angleCount?: number;
   media: SareeMediaDTO[];
   createdAt?: string;
 }
@@ -59,9 +57,11 @@ export interface StoreSettingsDTO {
   brandName: string;
   tagline: string;
   whatsappNumber: string;
-  currencySymbol: string;
   boutiqueCity: string;
   instagramUrl: string;
+  shippingInfo: string;
+  returnsInfo: string;
+  paymentInfo: string;
 }
 
 export interface CartItem {
@@ -69,12 +69,12 @@ export interface CartItem {
   slug: string;
   sku: string;
   title: string;
-  price: number;
-  originalPrice: number | null;
   imageUrl: string;
   fabric: string;
-  lengthMeters: string;
-  widthMeters: string;
-  blouseMeters: string;
+  lengthMeters: number;
+  widthMeters: number;
+  blouseMeters: number;
   quantity: number;
+  inStock?: boolean;
+  stockQty?: number;
 }

@@ -5,9 +5,10 @@ import { prisma } from "@/lib/prisma";
 import { ensureSeeded } from "@/lib/ensure-seeded";
 import { StoreShell } from "@/components/store/StoreShell";
 import { SareeDetailClient } from "@/components/store/SareeDetailClient";
-import { formatINR } from "@/lib/whatsapp";
+import { ALLOWED_STOREFRONT_SLOTS, getSiteOrigin } from "@/lib/defaults";
+import type { SareeDTO } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export async function generateMetadata({
   params,
@@ -18,22 +19,27 @@ export async function generateMetadata({
   const { slug } = await params;
   const saree = await prisma.saree.findFirst({
     where: { OR: [{ slug }, { id: slug }] },
-    include: { media: { orderBy: { sortOrder: "asc" } } },
+    include: {
+      media: {
+        where: { slot: { in: [...ALLOWED_STOREFRONT_SLOTS] } },
+        orderBy: { sortOrder: "asc" },
+      },
+    },
   });
 
   if (!saree) {
-    return { title: "Saree Not Found — Tanvi Collections" };
+    return { title: "Saree Not Found" };
   }
 
   const frontImg =
     saree.media.find((m) => m.slot === "FRONT")?.url || saree.media[0]?.url;
 
   return {
-    title: `${saree.title} (${formatINR(saree.price)}) — Tanvi Collections`,
+    title: saree.title,
     description: `${saree.fabric} • ${saree.lengthMeters}m Saree + ${saree.blouseMeters}m Blouse • ${saree.zariWork}`,
     openGraph: {
-      title: `${saree.title} — ${formatINR(saree.price)}`,
-      description: `${saree.fabric} • ${saree.lengthMeters}m + ${saree.blouseMeters}m Blouse. Inspect all angles and order in 1 click on WhatsApp.`,
+      title: `${saree.title} — Tanvi Collections`,
+      description: `${saree.fabric} • ${saree.lengthMeters}m + ${saree.blouseMeters}m Blouse. Inspect all studio angles and ask price on WhatsApp.`,
       images: frontImg ? [{ url: frontImg }] : undefined,
     },
   };
@@ -50,7 +56,10 @@ export default async function SareeDetailPage({
     where: { OR: [{ slug }, { id: slug }] },
     include: {
       collection: true,
-      media: { orderBy: { sortOrder: "asc" } },
+      media: {
+        where: { slot: { in: [...ALLOWED_STOREFRONT_SLOTS] } },
+        orderBy: { sortOrder: "asc" },
+      },
     },
   });
 
@@ -58,38 +67,108 @@ export default async function SareeDetailPage({
     notFound();
   }
 
-  const dto = {
-    id: saree.id,
-    slug: saree.slug,
+  const [allSiblings, sameCollection] = await Promise.all([
+    prisma.saree.findMany({
+      orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+      select: { id: true, slug: true, title: true },
+    }),
+    prisma.saree.findMany({
+      where: {
+        id: { not: saree.id },
+        collectionId: saree.collectionId,
+      },
+      orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+      take: 6,
+      include: {
+        collection: true,
+        media: {
+          where: { slot: { in: ["FRONT", "BACK", "VIDEO"] } },
+          orderBy: { sortOrder: "asc" },
+        },
+      },
+    }),
+  ]);
+
+  let relatedRaw = sameCollection;
+  if (relatedRaw.length < 3) {
+    const excludeIds = [saree.id, ...relatedRaw.map((r) => r.id)];
+    const fallback = await prisma.saree.findMany({
+      where: { id: { notIn: excludeIds } },
+      orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+      take: 6 - relatedRaw.length,
+      include: {
+        collection: true,
+        media: {
+          where: { slot: { in: ["FRONT", "BACK", "VIDEO"] } },
+          orderBy: { sortOrder: "asc" },
+        },
+      },
+    });
+    relatedRaw = [...relatedRaw, ...fallback];
+  }
+
+  const currentIdx = allSiblings.findIndex((s) => s.id === saree.id);
+  const prevSaree =
+    allSiblings.length > 1 && currentIdx >= 0
+      ? allSiblings[(currentIdx - 1 + allSiblings.length) % allSiblings.length]
+      : null;
+  const nextSaree =
+    allSiblings.length > 1 && currentIdx >= 0
+      ? allSiblings[(currentIdx + 1) % allSiblings.length]
+      : null;
+
+  const origin = getSiteOrigin();
+  const imageUrls = saree.media
+    .filter((m) => m.mediaType === "IMAGE")
+    .map((m) => (m.url.startsWith("http") ? m.url : `${origin}${m.url}`));
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: saree.title,
+    description: saree.description || `${saree.fabric} saree with ${saree.zariWork}`,
     sku: saree.sku,
-    title: saree.title,
-    collectionId: saree.collectionId,
-    collection: saree.collection
+    material: saree.fabric,
+    color: saree.colorTone || undefined,
+    brand: {
+      "@type": "Brand",
+      name: "Tanvi Collections",
+    },
+    image: imageUrls,
+    url: `${origin}/saree/${saree.slug}`,
+  };
+
+  const toDto = (s: typeof saree): SareeDTO => ({
+    id: s.id,
+    slug: s.slug,
+    sku: s.sku,
+    title: s.title,
+    collectionId: s.collectionId,
+    collection: s.collection
       ? {
-          id: saree.collection.id,
-          name: saree.collection.name,
-          slug: saree.collection.slug,
-          description: saree.collection.description,
-          sortOrder: saree.collection.sortOrder,
+          id: s.collection.id,
+          name: s.collection.name,
+          slug: s.collection.slug,
+          description: s.collection.description,
+          sortOrder: s.collection.sortOrder,
         }
       : undefined,
-    price: saree.price,
-    originalPrice: saree.originalPrice,
-    fabric: saree.fabric,
-    zariWork: saree.zariWork,
-    colorTone: saree.colorTone,
-    weightGrams: saree.weightGrams,
-    careInstructions: saree.careInstructions,
-    lengthMeters: saree.lengthMeters,
-    widthMeters: saree.widthMeters,
-    blouseMeters: saree.blouseMeters,
-    blouseNote: saree.blouseNote,
-    description: saree.description,
-    inStock: saree.inStock,
-    isFeatured: saree.isFeatured,
-    viewsCount: saree.viewsCount,
-    whatsappClicks: saree.whatsappClicks,
-    media: saree.media.map((m) => ({
+    fabric: s.fabric,
+    zariWork: s.zariWork,
+    colorTone: s.colorTone,
+    weightGrams: s.weightGrams,
+    careInstructions: s.careInstructions,
+    lengthMeters: s.lengthMeters,
+    widthMeters: s.widthMeters,
+    blouseMeters: s.blouseMeters,
+    blouseNote: s.blouseNote,
+    description: s.description,
+    inStock: s.inStock,
+    stockQty: s.stockQty,
+    isFeatured: s.isFeatured,
+    viewsCount: s.viewsCount,
+    whatsappClicks: s.whatsappClicks,
+    media: s.media.map((m) => ({
       id: m.id,
       sareeId: m.sareeId,
       slot: m.slot,
@@ -98,12 +177,23 @@ export default async function SareeDetailPage({
       label: m.label,
       sortOrder: m.sortOrder,
     })),
-    createdAt: saree.createdAt.toISOString(),
-  };
+    createdAt: s.createdAt.toISOString(),
+  });
 
   return (
     <StoreShell>
-      <SareeDetailClient saree={dto} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <SareeDetailClient
+        saree={toDto(saree)}
+        relatedSarees={relatedRaw.map((r) => toDto(r))}
+        prevSaree={prevSaree ? { slug: prevSaree.slug, title: prevSaree.title } : null}
+        nextSaree={nextSaree ? { slug: nextSaree.slug, title: nextSaree.title } : null}
+      />
     </StoreShell>
   );
 }

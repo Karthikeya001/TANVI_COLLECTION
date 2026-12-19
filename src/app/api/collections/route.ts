@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { slugify } from "@/lib/store";
 import { ensureSeeded } from "@/lib/ensure-seeded";
+import { revalidateStorefront } from "@/lib/revalidate-store";
 
 export async function GET() {
   await ensureSeeded();
@@ -39,5 +40,6 @@ export async function POST(req: NextRequest) {
     },
   });
 
+  revalidateStorefront();
   return NextResponse.json({ collection: created }, { status: 201 });
 }

@@ -6,44 +6,62 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { CartItem, StoreSettingsDTO } from "@/lib/types";
+import { BRAND_DEFAULTS } from "@/lib/defaults";
 import { buildWhatsAppOrderMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
+
+export interface ActiveSareeInquiryContext {
+  title: string;
+  sku: string;
+  slug: string;
+  inStock: boolean;
+}
 
 interface CartContextValue {
   items: CartItem[];
   savedIds: string[];
-  selectedQuestions: string[];
-  customMessage: string;
   customerName: string;
   customerLocation: string;
   isDrawerOpen: boolean;
+  hydrated: boolean;
+  cartNotices: string[];
+  snackbar: { visible: boolean; title: string };
+  activeSaree: ActiveSareeInquiryContext | null;
   settings: StoreSettingsDTO;
   totalItems: number;
-  totalAmount: number;
-  addItem: (item: Omit<CartItem, "quantity">, openDrawerAfter?: boolean) => void;
+  addItem: (item: Omit<CartItem, "quantity">, openDrawerAfter?: boolean) => boolean;
   removeItem: (sareeId: string) => void;
   updateQuantity: (sareeId: string, delta: number) => void;
   clearCart: () => void;
+  dismissCartNotices: () => void;
+  dismissSnackbar: () => void;
+  validateCart: () => Promise<void>;
   toggleSaved: (sareeId: string) => void;
-  toggleQuestion: (questionText: string) => void;
-  setCustomMessage: (val: string) => void;
   setCustomerName: (val: string) => void;
   setCustomerLocation: (val: string) => void;
+  setActiveSaree: (saree: ActiveSareeInquiryContext | null) => void;
   openDrawer: () => void;
   closeDrawer: () => void;
-  sendWhatsAppOrder: (overrideItems?: CartItem[], overrideQuestions?: string[], overrideNote?: string) => void;
+  sendWhatsAppOrder: (
+    overrideItems?: CartItem[],
+    overrideQuestions?: string[],
+    overrideNote?: string
+  ) => string | null;
 }
 
 const DEFAULT_SETTINGS: StoreSettingsDTO = {
-  id: "default",
-  brandName: "Tanvi Collections",
-  tagline: "Wear your vibe.",
-  whatsappNumber: "916281827326",
-  currencySymbol: "₹",
-  boutiqueCity: "Nagaram, Secunderabad",
-  instagramUrl: "https://www.instagram.com/tanvi.__collections/",
+  id: BRAND_DEFAULTS.id,
+  brandName: BRAND_DEFAULTS.brandName,
+  tagline: BRAND_DEFAULTS.tagline,
+  whatsappNumber: BRAND_DEFAULTS.whatsappNumber,
+  boutiqueCity: BRAND_DEFAULTS.boutiqueCity,
+  instagramUrl: BRAND_DEFAULTS.instagramUrl,
+  shippingInfo: BRAND_DEFAULTS.shippingInfo,
+  returnsInfo: BRAND_DEFAULTS.returnsInfo,
+  paymentInfo: BRAND_DEFAULTS.paymentInfo,
 };
 
 const STORAGE_KEY = "tanvi_collections_cart_v1";
@@ -51,16 +69,34 @@ const SAVED_KEY = "tanvi_collections_saved_v1";
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-export function CartProvider({ children }: { children: React.ReactNode }) {
+export function CartProvider({
+  children,
+  initialSettings,
+}: {
+  children: React.ReactNode;
+  initialSettings?: StoreSettingsDTO;
+}) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
-  const [selectedQuestions, setSelectedQuestions] = useState<string[]>([]);
-  const [customMessage, setCustomMessage] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerLocation, setCustomerLocation] = useState("");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [settings, setSettings] = useState<StoreSettingsDTO>(DEFAULT_SETTINGS);
+  const [cartNotices, setCartNotices] = useState<string[]>([]);
+  const [snackbar, setSnackbar] = useState<{ visible: boolean; title: string }>({
+    visible: false,
+    title: "",
+  });
+  const [activeSaree, setActiveSaree] = useState<ActiveSareeInquiryContext | null>(null);
+  const [settings, setSettings] = useState<StoreSettingsDTO>(
+    initialSettings || DEFAULT_SETTINGS
+  );
   const [hydrated, setHydrated] = useState(false);
+
+  const itemsRef = useRef<CartItem[]>([]);
+  const savedRef = useRef<string[]>([]);
+  const snackbarTimerRef = useRef<number | null>(null);
+  itemsRef.current = items;
+  savedRef.current = savedIds;
 
   useEffect(() => {
     try {
@@ -68,8 +104,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.items)) setItems(parsed.items);
-        if (Array.isArray(parsed.selectedQuestions)) setSelectedQuestions(parsed.selectedQuestions);
-        if (typeof parsed.customMessage === "string") setCustomMessage(parsed.customMessage);
         if (typeof parsed.customerName === "string") setCustomerName(parsed.customerName);
         if (typeof parsed.customerLocation === "string") setCustomerLocation(parsed.customerLocation);
       }
@@ -89,6 +123,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (data?.settings) setSettings(data.settings);
       })
       .catch(() => {});
+
+    return () => {
+      if (snackbarTimerRef.current) {
+        window.clearTimeout(snackbarTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -98,8 +138,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         STORAGE_KEY,
         JSON.stringify({
           items,
-          selectedQuestions,
-          customMessage,
           customerName,
           customerLocation,
         })
@@ -107,7 +145,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore quota error
     }
-  }, [hydrated, items, selectedQuestions, customMessage, customerName, customerLocation]);
+  }, [hydrated, items, customerName, customerLocation]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -118,22 +156,139 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [hydrated, savedIds]);
 
+  const validateCart = useCallback(async () => {
+    const currentItems = itemsRef.current;
+    const currentSaved = savedRef.current;
+    if (currentItems.length === 0 && currentSaved.length === 0) return;
+
+    try {
+      const res = await fetch("/api/cart/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ids: currentItems.map((i) => i.sareeId),
+          savedIds: currentSaved,
+        }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const canonicalList: Array<{
+        sareeId: string;
+        slug: string;
+        sku: string;
+        title: string;
+        fabric: string;
+        lengthMeters: number;
+        widthMeters: number;
+        blouseMeters: number;
+        inStock: boolean;
+        stockQty: number;
+        imageUrl: string;
+      }> = Array.isArray(data.sarees) ? data.sarees : [];
+
+      const byId = new Map(canonicalList.map((s) => [s.sareeId, s]));
+      const notices: string[] = [];
+
+      if (Array.isArray(data.removedCartIds) && data.removedCartIds.length > 0) {
+        notices.push("Removed saree(s) no longer available in the catalog.");
+      }
+
+      let updatedAnyDetails = false;
+      let hasSoldOut = false;
+
+      setItems((prev) =>
+        prev
+          .filter((item) => byId.has(item.sareeId))
+          .map((item) => {
+            const db = byId.get(item.sareeId)!;
+            const maxQty = db.inStock ? Math.max(1, db.stockQty) : item.quantity;
+            const clampedQty = db.inStock
+              ? Math.min(item.quantity, maxQty)
+              : item.quantity;
+
+            if (
+              db.title !== item.title ||
+              db.imageUrl !== item.imageUrl ||
+              clampedQty !== item.quantity
+            ) {
+              updatedAnyDetails = true;
+            }
+            if (!db.inStock) {
+              hasSoldOut = true;
+            }
+
+            return {
+              ...item,
+              slug: db.slug,
+              sku: db.sku,
+              title: db.title,
+              imageUrl: db.imageUrl,
+              fabric: db.fabric,
+              lengthMeters: db.lengthMeters,
+              widthMeters: db.widthMeters,
+              blouseMeters: db.blouseMeters,
+              inStock: db.inStock,
+              stockQty: db.stockQty,
+              quantity: clampedQty,
+            };
+          })
+      );
+
+      if (Array.isArray(data.validSavedIds)) {
+        setSavedIds((prev) => {
+          const validSet = new Set<string>(data.validSavedIds);
+          const next = prev.filter((id) => validSet.has(id));
+          return next.length === prev.length ? prev : next;
+        });
+      }
+
+      if (updatedAnyDetails) notices.push("Saree bag details updated from catalog.");
+      if (hasSoldOut) notices.push("One or more sarees in your bag are now Sold Out.");
+      if (notices.length > 0) {
+        setCartNotices(notices);
+      }
+    } catch {
+      // Ignore network error
+    }
+  }, []);
+
+  const dismissSnackbar = useCallback(() => {
+    setSnackbar({ visible: false, title: "" });
+  }, []);
+
   const addItem = useCallback(
-    (item: Omit<CartItem, "quantity">, openDrawerAfter = true) => {
+    (item: Omit<CartItem, "quantity">, openDrawerAfter = false): boolean => {
+      if (item.inStock === false || (item.stockQty !== undefined && item.stockQty <= 0)) {
+        return false;
+      }
+      const cap = Math.max(1, item.stockQty ?? 1);
       setItems((prev) => {
         const existing = prev.find((i) => i.sareeId === item.sareeId);
         if (existing) {
           return prev.map((i) =>
-            i.sareeId === item.sareeId ? { ...i, quantity: i.quantity + 1 } : i
+            i.sareeId === item.sareeId
+              ? { ...i, quantity: Math.min(i.quantity + 1, cap) }
+              : i
           );
         }
         return [...prev, { ...item, quantity: 1 }];
       });
+
       if (openDrawerAfter) {
         setIsDrawerOpen(true);
+        void validateCart();
+      } else {
+        setSnackbar({ visible: true, title: item.title });
+        if (snackbarTimerRef.current) {
+          window.clearTimeout(snackbarTimerRef.current);
+        }
+        snackbarTimerRef.current = window.setTimeout(() => {
+          setSnackbar({ visible: false, title: "" });
+        }, 3800);
       }
+      return true;
     },
-    []
+    [validateCart]
   );
 
   const removeItem = useCallback((sareeId: string) => {
@@ -143,15 +298,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const updateQuantity = useCallback((sareeId: string, delta: number) => {
     setItems((prev) =>
       prev
-        .map((i) =>
-          i.sareeId === sareeId ? { ...i, quantity: i.quantity + delta } : i
-        )
+        .map((i) => {
+          if (i.sareeId !== sareeId) return i;
+          const cap = Math.max(1, i.stockQty ?? 99);
+          return { ...i, quantity: Math.min(i.quantity + delta, cap) };
+        })
         .filter((i) => i.quantity > 0)
     );
   }, []);
 
   const clearCart = useCallback(() => {
     setItems([]);
+    setCartNotices([]);
+  }, []);
+
+  const dismissCartNotices = useCallback(() => {
+    setCartNotices([]);
   }, []);
 
   const toggleSaved = useCallback((sareeId: string) => {
@@ -160,39 +322,32 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  const toggleQuestion = useCallback((questionText: string) => {
-    setSelectedQuestions((prev) =>
-      prev.includes(questionText)
-        ? prev.filter((q) => q !== questionText)
-        : [...prev, questionText]
-    );
-  }, []);
+  const openDrawer = useCallback(() => {
+    setSnackbar({ visible: false, title: "" });
+    setIsDrawerOpen(true);
+    void validateCart();
+  }, [validateCart]);
 
   const sendWhatsAppOrder = useCallback(
     (
       overrideItems?: CartItem[],
-      overrideQuestions?: string[],
-      overrideNote?: string
-    ) => {
-      const targetItems = overrideItems && overrideItems.length > 0 ? overrideItems : items;
-      if (targetItems.length === 0) return;
+      overrideQuestions: string[] = [],
+      overrideNote = ""
+    ): string | null => {
+      const targetItems =
+        overrideItems && overrideItems.length > 0 ? overrideItems : items;
+      if (targetItems.length === 0) return null;
 
-      const qs = overrideQuestions ?? selectedQuestions;
-      const note = overrideNote ?? customMessage;
       const originUrl = typeof window !== "undefined" ? window.location.origin : "";
       const message = buildWhatsAppOrderMessage({
         items: targetItems,
-        selectedQuestions: qs,
-        customMessage: note,
+        selectedQuestions: overrideQuestions,
+        customMessage: overrideNote,
         customerName,
         customerLocation,
         originUrl,
-        currencySymbol: settings.currencySymbol,
       });
 
-      const total = targetItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
-
-      // Log enquiry asynchronously so WhatsApp opens immediately
       fetch("/api/enquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -200,13 +355,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({
           items: targetItems.map((i) => ({
             sareeId: i.sareeId,
-            sku: i.sku,
-            title: i.title,
-            price: i.price,
             quantity: i.quantity,
           })),
-          totalAmount: total,
-          customerMessage: [qs.join(" | "), note].filter(Boolean).join(" — "),
+          customerMessage: [overrideQuestions.join(" | "), overrideNote]
+            .filter(Boolean)
+            .join(" — "),
           customerName,
           customerLocation,
         }),
@@ -214,24 +367,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
       const url = buildWhatsAppUrl(settings.whatsappNumber, message);
       window.open(url, "_blank", "noopener,noreferrer");
+      return url;
     },
-    [
-      items,
-      selectedQuestions,
-      customMessage,
-      customerName,
-      customerLocation,
-      settings.currencySymbol,
-      settings.whatsappNumber,
-    ]
+    [items, customerName, customerLocation, settings.whatsappNumber]
   );
 
   const totalItems = useMemo(
     () => items.reduce((sum, i) => sum + i.quantity, 0),
-    [items]
-  );
-  const totalAmount = useMemo(
-    () => items.reduce((sum, i) => sum + i.price * i.quantity, 0),
     [items]
   );
 
@@ -239,44 +381,51 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     () => ({
       items,
       savedIds,
-      selectedQuestions,
-      customMessage,
       customerName,
       customerLocation,
       isDrawerOpen,
+      hydrated,
+      cartNotices,
+      snackbar,
+      activeSaree,
       settings,
       totalItems,
-      totalAmount,
       addItem,
       removeItem,
       updateQuantity,
       clearCart,
+      dismissCartNotices,
+      dismissSnackbar,
+      validateCart,
       toggleSaved,
-      toggleQuestion,
-      setCustomMessage,
       setCustomerName,
       setCustomerLocation,
-      openDrawer: () => setIsDrawerOpen(true),
+      setActiveSaree,
+      openDrawer,
       closeDrawer: () => setIsDrawerOpen(false),
       sendWhatsAppOrder,
     }),
     [
       items,
       savedIds,
-      selectedQuestions,
-      customMessage,
       customerName,
       customerLocation,
       isDrawerOpen,
+      hydrated,
+      cartNotices,
+      snackbar,
+      activeSaree,
       settings,
       totalItems,
-      totalAmount,
       addItem,
       removeItem,
       updateQuantity,
       clearCart,
+      dismissCartNotices,
+      dismissSnackbar,
+      validateCart,
       toggleSaved,
-      toggleQuestion,
+      openDrawer,
       sendWhatsAppOrder,
     ]
   );

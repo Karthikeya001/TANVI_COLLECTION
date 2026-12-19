@@ -39,7 +39,7 @@ export const CUSTOMER_QUESTION_GROUPS: QuestionGroup[] = [
       },
       {
         label: "Weight & all-day comfort",
-        question: "Is this saree lightweight and comfortable for wearing 5–6 hours?",
+        question: "Is this saree lightweight and comfortable for wearing 5-6 hours?",
       },
       {
         label: "Soft zari / border feel",
@@ -48,11 +48,11 @@ export const CUSTOMER_QUESTION_GROUPS: QuestionGroup[] = [
     ],
   },
   {
-    category: "Delivery, Price & Colors",
+    category: "Availability, Delivery & Colors",
     items: [
       {
         label: "Ready to ship today?",
-        question: "Is this piece ready in stock for immediate dispatch, and what is the delivery time?",
+        question: "Please share pricing, ready stock status, and delivery time for this saree.",
       },
       {
         label: "Other color options",
@@ -66,10 +66,6 @@ export const CUSTOMER_QUESTION_GROUPS: QuestionGroup[] = [
   },
 ];
 
-export function formatINR(amount: number, symbol = "₹"): string {
-  return `${symbol}${amount.toLocaleString("en-IN")}`;
-}
-
 export function buildWhatsAppOrderMessage(params: {
   items: CartItem[];
   selectedQuestions: string[];
@@ -77,7 +73,6 @@ export function buildWhatsAppOrderMessage(params: {
   customerName?: string;
   customerLocation?: string;
   originUrl?: string;
-  currencySymbol?: string;
 }): string {
   const {
     items,
@@ -86,22 +81,18 @@ export function buildWhatsAppOrderMessage(params: {
     customerName = "",
     customerLocation = "",
     originUrl = "",
-    currencySymbol = "₹",
   } = params;
 
   const lines: string[] = [
-    "*NAMASTE TANVI COLLECTIONS — NEW SAREE ORDER / ENQUIRY*",
+    "*NAMASTE TANVI COLLECTIONS — SAREE PRICE & ORDER ENQUIRY*",
     "",
   ];
 
-  let total = 0;
   items.forEach((item, idx) => {
-    const lineTotal = item.price * item.quantity;
-    total += lineTotal;
     const itemUrl = originUrl ? `${originUrl.replace(/\/$/, "")}/saree/${item.slug}` : "";
     lines.push(
       `${idx + 1}. *${item.title}* (SKU: ${item.sku})`,
-      `   Qty: ${item.quantity} × ${formatINR(item.price, currencySymbol)} = *${formatINR(lineTotal, currencySymbol)}*`,
+      `   Qty: ${item.quantity}`,
       `   Measurements: ${item.lengthMeters}m Saree • ${item.widthMeters}m Width • ${item.blouseMeters}m Blouse`,
       `   Fabric: ${item.fabric}`
     );
@@ -111,7 +102,7 @@ export function buildWhatsAppOrderMessage(params: {
     lines.push("");
   });
 
-  lines.push(`*Estimated Total:* ${formatINR(total, currencySymbol)}`);
+  lines.push("Please share current price & availability for the saree(s) above.");
 
   const combinedNotes = [...selectedQuestions];
   if (customMessage.trim()) {
@@ -129,7 +120,34 @@ export function buildWhatsAppOrderMessage(params: {
     if (customerLocation.trim()) lines.push(`*Delivery City / Pincode:* ${customerLocation.trim()}`);
   }
 
-  lines.push("", "_Sent via Tanvi Collections QR Showcase_");
+  lines.push("", "_Sent via Tanvi Collections Live Catalog_");
+  return lines.join("\n");
+}
+
+export function buildSareeAvailabilityMessage(params: {
+  title: string;
+  sku: string;
+  slug: string;
+  originUrl?: string;
+  soldOut?: boolean;
+}): string {
+  const itemUrl = params.originUrl
+    ? `${params.originUrl.replace(/\/$/, "")}/saree/${params.slug}`
+    : "";
+  const lines = [
+    params.soldOut
+      ? "*NAMASTE TANVI COLLECTIONS — RESTOCK / AVAILABILITY ENQUIRY*"
+      : "*NAMASTE TANVI COLLECTIONS — SAREE PRICE & DETAILS ENQUIRY*",
+    "",
+    `Saree: *${params.title}*`,
+    `SKU: ${params.sku}`,
+    params.soldOut
+      ? "I noticed this piece is marked Sold Out. Please let me know if it can be restocked or if you have similar colours/weaves."
+      : "Could you please share the current price and availability details for this saree?",
+  ];
+  if (itemUrl) {
+    lines.push(`Link: ${itemUrl}`);
+  }
   return lines.join("\n");
 }
 

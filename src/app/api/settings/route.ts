@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isAdminAuthenticated } from "@/lib/auth";
+import {
+  ADMIN_COOKIE_NAME,
+  getAdminCookieOptions,
+  hashPassword,
+  isAdminAuthenticated,
+  signSessionToken,
+} from "@/lib/auth";
 import { getPublicSettings } from "@/lib/store";
+import { revalidateStorefront } from "@/lib/revalidate-store";
 
 export async function GET() {
   const settings = await getPublicSettings();
@@ -14,25 +21,54 @@ export async function PATCH(req: NextRequest) {
   }
 
   const body = await req.json();
-  const data: Record<string, string> = {};
+  const data: Record<string, unknown> = {};
 
   if (typeof body.brandName === "string" && body.brandName.trim()) {
-    data.brandName = body.brandName.trim();
+    data.brandName = body.brandName.trim().slice(0, 80);
   }
   if (typeof body.tagline === "string") {
-    data.tagline = body.tagline.trim();
+    data.tagline = body.tagline.trim().slice(0, 120);
   }
   if (typeof body.whatsappNumber === "string" && body.whatsappNumber.trim()) {
-    data.whatsappNumber = body.whatsappNumber.replace(/[^\d]/g, "");
+    const digits = body.whatsappNumber.replace(/[^\d]/g, "");
+    if (digits.length >= 10 && digits.length <= 15) {
+      data.whatsappNumber = digits;
+    }
   }
   if (typeof body.boutiqueCity === "string") {
-    data.boutiqueCity = body.boutiqueCity.trim();
+    data.boutiqueCity = body.boutiqueCity.trim().slice(0, 100);
   }
   if (typeof body.instagramUrl === "string") {
-    data.instagramUrl = body.instagramUrl.trim();
+    data.instagramUrl = body.instagramUrl.trim().slice(0, 200);
   }
-  if (typeof body.newAdminPin === "string" && body.newAdminPin.trim().length >= 4) {
-    data.adminPin = body.newAdminPin.trim();
+  if (typeof body.shippingInfo === "string" && body.shippingInfo.trim()) {
+    data.shippingInfo = body.shippingInfo.trim().slice(0, 500);
+  }
+  if (typeof body.returnsInfo === "string" && body.returnsInfo.trim()) {
+    data.returnsInfo = body.returnsInfo.trim().slice(0, 500);
+  }
+  if (typeof body.paymentInfo === "string" && body.paymentInfo.trim()) {
+    data.paymentInfo = body.paymentInfo.trim().slice(0, 500);
+  }
+
+  const rawNewPassword =
+    typeof body.newAdminPassword === "string"
+      ? body.newAdminPassword.trim()
+      : typeof body.newAdminPin === "string"
+      ? body.newAdminPin.trim()
+      : "";
+
+  let rotatedPassword = false;
+  if (rawNewPassword) {
+    if (rawNewPassword.length < 6 || rawNewPassword.length > 128) {
+      return NextResponse.json(
+        { error: "New admin password must be between 6 and 128 characters." },
+        { status: 400 }
+      );
+    }
+    data.adminPasswordHash = hashPassword(rawNewPassword);
+    data.tokenVersion = { increment: 1 };
+    rotatedPassword = true;
   }
 
   const updated = await prisma.storeSettings.update({
@@ -40,15 +76,25 @@ export async function PATCH(req: NextRequest) {
     data,
   });
 
-  return NextResponse.json({
+  revalidateStorefront();
+  const res = NextResponse.json({
     settings: {
       id: updated.id,
       brandName: updated.brandName,
       tagline: updated.tagline,
       whatsappNumber: updated.whatsappNumber,
-      currencySymbol: updated.currencySymbol,
       boutiqueCity: updated.boutiqueCity,
       instagramUrl: updated.instagramUrl,
+      shippingInfo: updated.shippingInfo,
+      returnsInfo: updated.returnsInfo,
+      paymentInfo: updated.paymentInfo,
     },
   });
+
+  if (rotatedPassword) {
+    const nextToken = signSessionToken(updated.tokenVersion);
+    res.cookies.set(ADMIN_COOKIE_NAME, nextToken, getAdminCookieOptions());
+  }
+
+  return res;
 }

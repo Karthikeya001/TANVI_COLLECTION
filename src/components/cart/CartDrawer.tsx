@@ -1,21 +1,20 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useRef } from "react";
 import { X } from "lucide-react";
 import { useCart } from "./CartProvider";
 import { WhatsAppComposer } from "./WhatsAppComposer";
+import { useModalA11y } from "@/lib/use-modal-a11y";
 
 export function CartDrawer() {
   const { isDrawerOpen, closeDrawer, totalItems } = useCart();
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!isDrawerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeDrawer();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isDrawerOpen, closeDrawer]);
+  useModalA11y({
+    isOpen: isDrawerOpen,
+    containerRef: panelRef,
+    onClose: closeDrawer,
+  });
 
   if (!isDrawerOpen) return null;
 
@@ -28,7 +27,9 @@ export function CartDrawer() {
       aria-label="Your Saree Cart"
     >
       <div
-        className="flex h-full w-full max-w-lg flex-col border-l border-[#A8864A]/45 bg-[#FBF3E8] shadow-2xl"
+        ref={panelRef}
+        tabIndex={-1}
+        className="flex h-full w-full max-w-lg flex-col border-l border-[#A8864A]/45 bg-[#FBF3E8] shadow-2xl focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[#A8864A]/35 bg-[#FFFAF3] px-5 py-4">
@@ -36,17 +37,17 @@ export function CartDrawer() {
             <h2 className="font-serif-tanvi text-2xl font-bold text-[#7B1E3A]">
               Your Saree Bag ({totalItems})
             </h2>
-            <p className="text-xs font-semibold text-[#7A5C5F]">
-              Review items, tap questions &amp; send in 1 click
+            <p className="text-xs font-semibold text-[#5F4347]">
+              Review items, tap questions &amp; ask price on WhatsApp
             </p>
           </div>
           <button
             type="button"
             onClick={closeDrawer}
             aria-label="Close cart"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#A8864A]/40 bg-[#FBF3E8] text-[#3B1C22] transition hover:bg-[#F3E0D6]"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-[#A8864A]/40 bg-[#FBF3E8] text-[#3B1C22] transition hover:bg-[#F3E0D6]"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 

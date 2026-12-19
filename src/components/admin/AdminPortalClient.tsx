@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { upload } from "@vercel/blob/client";
 import {
   BarChart3,
@@ -21,15 +22,14 @@ import {
   X,
 } from "lucide-react";
 import type { CollectionDTO, SareeDTO, StoreSettingsDTO } from "@/lib/types";
+import { BRAND_DEFAULTS } from "@/lib/defaults";
 import { BrandedQrCard } from "@/components/store/BrandedQrCard";
-import { formatINR } from "@/lib/whatsapp";
 
 type AdminTab = "dashboard" | "editor" | "qr" | "enquiries" | "settings";
 
 interface EnquiryItem {
   id: string;
   itemsJson: string;
-  totalAmount: number;
   customerMessage: string;
   customerName: string;
   customerLocation: string;
@@ -55,15 +55,13 @@ const UPLOAD_SLOTS: {
   { slot: "PALLU", label: "Open Pallu", mediaType: "IMAGE", accept: "image/*", hint: "Spread pallu & tassels" },
   { slot: "PLEATS", label: "Waist Pleats", mediaType: "IMAGE", accept: "image/*", hint: "Lower border fall" },
   { slot: "STAND", label: "Wooden Stand", mediaType: "IMAGE", accept: "image/*", hint: "Clean saree drape" },
-  { slot: "CLOSEUP", label: "10x Zari Zoom", mediaType: "IMAGE", accept: "image/*", hint: "Macro weave detail" },
-  { slot: "SPIN_GIF", label: "360° Turntable", mediaType: "IMAGE", accept: "image/gif,image/webp", hint: "Optional .gif spin" },
   { slot: "VIDEO", label: "Drape Video", mediaType: "VIDEO", accept: "video/mp4,video/webm,video/quicktime", hint: "Optional .mp4 reel" },
 ];
 
 export function AdminPortalClient() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
-  const [pinInput, setPinInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
   const [authError, setAuthError] = useState("");
 
   const [tab, setTab] = useState<AdminTab>("dashboard");
@@ -76,15 +74,18 @@ export function AdminPortalClient() {
     totalViews: 0,
     totalWaClicks: 0,
     totalEnquiries: 0,
+    totalQrScans: 0,
   });
   const [settings, setSettings] = useState<StoreSettingsDTO>({
-    id: "default",
-    brandName: "Tanvi Collections",
-    tagline: "Wear your vibe.",
-    whatsappNumber: "916281827326",
-    currencySymbol: "₹",
-    boutiqueCity: "Nagaram, Secunderabad",
-    instagramUrl: "https://www.instagram.com/tanvi.__collections/",
+    id: BRAND_DEFAULTS.id,
+    brandName: BRAND_DEFAULTS.brandName,
+    tagline: BRAND_DEFAULTS.tagline,
+    whatsappNumber: BRAND_DEFAULTS.whatsappNumber,
+    boutiqueCity: BRAND_DEFAULTS.boutiqueCity,
+    instagramUrl: BRAND_DEFAULTS.instagramUrl,
+    shippingInfo: BRAND_DEFAULTS.shippingInfo,
+    returnsInfo: BRAND_DEFAULTS.returnsInfo,
+    paymentInfo: BRAND_DEFAULTS.paymentInfo,
   });
 
   // Editor state
@@ -92,8 +93,6 @@ export function AdminPortalClient() {
   const [title, setTitle] = useState("");
   const [sku, setSku] = useState("");
   const [collectionId, setCollectionId] = useState("");
-  const [price, setPrice] = useState("4499");
-  const [originalPrice, setOriginalPrice] = useState("5999");
   const [fabric, setFabric] = useState("Pure Soft Silk");
   const [zariWork, setZariWork] = useState("Handwoven Gold Zari Border");
   const [colorTone, setColorTone] = useState("");
@@ -105,6 +104,7 @@ export function AdminPortalClient() {
   const [blouseNote, setBlouseNote] = useState("Unstitched matching silk blouse piece included");
   const [description, setDescription] = useState("");
   const [inStock, setInStock] = useState(true);
+  const [stockQty, setStockQty] = useState("1");
   const [isFeatured, setIsFeatured] = useState(true);
   const [mediaSlots, setMediaSlots] = useState<Record<string, MediaSlotValue>>({});
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
@@ -119,7 +119,7 @@ export function AdminPortalClient() {
   const [qrTargetLabel, setQrTargetLabel] = useState("Full Boutique Catalog");
 
   // Settings form
-  const [newPin, setNewPin] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -172,14 +172,19 @@ export function AdminPortalClient() {
     const res = await fetch("/api/admin/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: pinInput }),
+      body: JSON.stringify({ password: passwordInput }),
     });
     if (res.ok) {
       setAuthenticated(true);
-      setPinInput("");
+      setPasswordInput("");
       loadAll();
     } else {
-      setAuthError("Incorrect PIN. Please check and try again.");
+      const err = await res.json().catch(() => ({}));
+      setAuthError(
+        typeof err.error === "string"
+          ? err.error
+          : "Invalid credentials. Please try again."
+      );
     }
   };
 
@@ -193,8 +198,6 @@ export function AdminPortalClient() {
     setTitle("");
     setSku("");
     setCollectionId(collections[0]?.id || "");
-    setPrice("4499");
-    setOriginalPrice("5999");
     setFabric("Pure Soft Silk");
     setZariWork("Antique Gold Zari Border");
     setColorTone("");
@@ -206,6 +209,7 @@ export function AdminPortalClient() {
     setBlouseNote("Unstitched matching silk blouse piece included");
     setDescription("");
     setInStock(true);
+    setStockQty("1");
     setIsFeatured(true);
     setMediaSlots({});
   };
@@ -215,19 +219,18 @@ export function AdminPortalClient() {
     setTitle(s.title);
     setSku(s.sku);
     setCollectionId(s.collectionId);
-    setPrice(String(s.price));
-    setOriginalPrice(s.originalPrice ? String(s.originalPrice) : "");
     setFabric(s.fabric);
     setZariWork(s.zariWork);
     setColorTone(s.colorTone);
     setWeightGrams(String(s.weightGrams));
     setCareInstructions(s.careInstructions);
-    setLengthMeters(s.lengthMeters);
-    setWidthMeters(s.widthMeters);
-    setBlouseMeters(s.blouseMeters);
+    setLengthMeters(String(s.lengthMeters));
+    setWidthMeters(String(s.widthMeters));
+    setBlouseMeters(String(s.blouseMeters));
     setBlouseNote(s.blouseNote);
     setDescription(s.description);
     setInStock(s.inStock);
+    setStockQty(String(s.stockQty ?? 1));
     setIsFeatured(s.isFeatured);
     const map: Record<string, MediaSlotValue> = {};
     s.media.forEach((m) => {
@@ -301,6 +304,28 @@ export function AdminPortalClient() {
       return;
     }
 
+    const parsedLen = Number(lengthMeters);
+    const parsedWid = Number(widthMeters);
+    const parsedBlouse = Number(blouseMeters);
+    const parsedQty = Number(stockQty);
+
+    if (
+      !Number.isFinite(parsedLen) ||
+      parsedLen <= 0 ||
+      !Number.isFinite(parsedWid) ||
+      parsedWid <= 0 ||
+      !Number.isFinite(parsedBlouse) ||
+      parsedBlouse <= 0
+    ) {
+      showToast("Measurements (Length, Width, Blouse) must be valid positive numbers.");
+      return;
+    }
+
+    if (!Number.isInteger(parsedQty) || parsedQty < 0) {
+      showToast("Stock quantity must be a whole number (0 or higher).");
+      return;
+    }
+
     setSavingSaree(true);
     try {
       const mediaArray = UPLOAD_SLOTS.map((s, idx) => {
@@ -319,19 +344,18 @@ export function AdminPortalClient() {
         title,
         sku,
         collectionId,
-        price: Number(price),
-        originalPrice: originalPrice ? Number(originalPrice) : null,
         fabric,
         zariWork,
         colorTone,
         weightGrams: Number(weightGrams) || 620,
         careInstructions,
-        lengthMeters,
-        widthMeters,
-        blouseMeters,
+        lengthMeters: parsedLen,
+        widthMeters: parsedWid,
+        blouseMeters: parsedBlouse,
         blouseNote,
         description,
-        inStock,
+        inStock: parsedQty > 0 ? inStock : false,
+        stockQty: parsedQty,
         isFeatured,
         media: mediaArray,
       };
@@ -408,15 +432,21 @@ export function AdminPortalClient() {
         whatsappNumber: settings.whatsappNumber,
         boutiqueCity: settings.boutiqueCity,
         instagramUrl: settings.instagramUrl,
-        ...(newPin.trim().length >= 4 ? { newAdminPin: newPin.trim() } : {}),
+        shippingInfo: settings.shippingInfo,
+        returnsInfo: settings.returnsInfo,
+        paymentInfo: settings.paymentInfo,
+        ...(newPassword.trim().length >= 6
+          ? { newAdminPassword: newPassword.trim() }
+          : {}),
       }),
     });
     if (res.ok) {
-      setNewPin("");
+      setNewPassword("");
       await loadAll();
       showToast("Store settings updated!");
     } else {
-      showToast("Failed to update settings");
+      const err = await res.json().catch(() => ({}));
+      showToast(err.error || "Failed to update settings");
     }
   };
 
@@ -435,31 +465,34 @@ export function AdminPortalClient() {
           onSubmit={handleLogin}
           className="tanvi-niche w-full max-w-md rounded-3xl p-7 text-center sm:p-9"
         >
-          <img
+          <Image
             src="/images/tanvi-logo.webp"
             alt="Tanvi Collections"
-            className="mx-auto h-20 w-20 rounded-full border-2 border-[#A8864A] shadow"
+            width={80}
+            height={80}
+            className="mx-auto h-20 w-20 rounded-full border-2 border-[#A8864A] object-cover shadow"
           />
           <h1 className="font-serif-tanvi mt-4 text-4xl font-bold text-[#7B1E3A]">
             Owner Admin Portal
           </h1>
           <p className="mt-1 text-sm text-[#7A5C5F]">
-            Enter your Admin PIN to upload sarees, edit prices &amp; generate QR codes
+            Enter your Admin Password to manage sarees, availability &amp; QR codes
           </p>
 
           <div className="mt-6 text-left">
             <label className="mb-1.5 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#7A5C5F]">
               <Lock className="h-3.5 w-3.5 text-[#A8864A]" />
-              <span>Admin PIN</span>
+              <span>Admin Password</span>
             </label>
             <input
               type="password"
-              inputMode="numeric"
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value)}
-              placeholder="Enter 6-digit PIN"
+              name="password"
+              autoComplete="current-password"
+              value={passwordInput}
+              onChange={(e) => setPasswordInput(e.target.value)}
+              placeholder="Enter admin password"
               autoFocus
-              className="min-h-[52px] w-full rounded-xl border border-[#A8864A]/55 bg-[#FFFAF3] px-4 text-center text-2xl font-extrabold tracking-[0.35em] text-[#3B1C22] focus:border-[#7B1E3A] focus:outline-none"
+              className="min-h-[52px] w-full rounded-xl border border-[#A8864A]/55 bg-[#FFFAF3] px-4 text-center text-lg font-bold tracking-wide text-[#3B1C22] focus:border-[#7B1E3A] focus:outline-none"
             />
           </div>
 
@@ -499,10 +532,12 @@ export function AdminPortalClient() {
         <aside className="border-b border-[#A8864A]/35 bg-[#3A121F] p-5 text-[#FBF3E8] lg:min-h-screen lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between lg:block">
             <div className="flex items-center gap-3">
-              <img
+              <Image
                 src="/images/tanvi-logo.webp"
                 alt="Tanvi"
-                className="h-11 w-11 rounded-full border border-[#D1AE6E]"
+                width={44}
+                height={44}
+                className="h-11 w-11 rounded-full border border-[#D1AE6E] object-cover"
               />
               <div>
                 <p className="font-serif-tanvi text-xl font-bold leading-none">
@@ -601,12 +636,13 @@ export function AdminPortalClient() {
               </div>
 
               {/* KPI Grid */}
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
                 {[
                   { label: "Total Sarees", value: stats.totalSarees, sub: `${stats.inStockCount} Ready in Stock` },
                   { label: "Catalog Views", value: stats.totalViews, sub: "Shopper inspections" },
                   { label: "WhatsApp Clicks", value: stats.totalWaClicks, sub: "Direct enquiries" },
-                  { label: "Cart Orders Logged", value: stats.totalEnquiries, sub: "Saved order history" },
+                  { label: "Cart Enquiries", value: stats.totalEnquiries, sub: "Saved enquiry history" },
+                  { label: "QR Poster Scans", value: stats.totalQrScans, sub: "Counter & status scans" },
                 ].map((k) => (
                   <div
                     key={k.label}
@@ -641,9 +677,12 @@ export function AdminPortalClient() {
                         className="flex flex-col justify-between gap-4 rounded-2xl border border-[#A8864A]/40 bg-[#FFFAF3] p-4 shadow-sm sm:flex-row sm:items-center"
                       >
                         <div className="flex items-center gap-4">
-                          <img
+                          <Image
                             src={thumb}
                             alt={s.title}
+                            width={72}
+                            height={96}
+                            unoptimized
                             className="h-24 w-18 shrink-0 rounded-xl border border-[#A8864A]/35 object-cover"
                           />
                           <div>
@@ -658,10 +697,14 @@ export function AdminPortalClient() {
                               {s.title}
                             </h3>
                             <div className="mt-1 flex flex-wrap items-center gap-3 text-sm font-bold text-[#7B1E3A]">
-                              <span>{formatINR(s.price, settings.currencySymbol)}</span>
+                              <span>Ask price on WhatsApp · Qty: {s.stockQty ?? 1}</span>
                               <span className="text-xs font-medium text-[#7A5C5F]">
                                 <BarChart3 className="mr-1 inline h-3.5 w-3.5" />
-                                {s.viewsCount} views • {s.whatsappClicks} WhatsApp clicks
+                                {s.viewsCount} views • {s.whatsappClicks} clicks •{" "}
+                                {s.viewsCount > 0
+                                  ? `${((s.whatsappClicks / s.viewsCount) * 100).toFixed(1)}%`
+                                  : "0.0%"}{" "}
+                                CTR
                               </span>
                             </div>
                           </div>
@@ -747,13 +790,13 @@ export function AdminPortalClient() {
               {/* 8-Slot Realism Uploader */}
               <div className="rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] p-5">
                 <h2 className="font-serif-tanvi text-2xl font-bold text-[#3B1C22]">
-                  Realism Media Slots (Photos, 360° &amp; Video)
+                  Studio Media Slots (Photos &amp; Video)
                 </h2>
                 <p className="mt-1 text-sm text-[#7A5C5F]">
-                  Upload images (JPG, PNG, WEBP, GIF) or drape video (MP4, WEBM).
+                  Upload photos (JPG, PNG, WEBP) or an optional drape video (MP4, WEBM).
                 </p>
 
-                <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
                   {UPLOAD_SLOTS.map((slotDef) => {
                     const current = mediaSlots[slotDef.slot];
                     const isUploading = uploadingSlot === slotDef.slot;
@@ -795,11 +838,16 @@ export function AdminPortalClient() {
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              <img
-                                src={current.url}
-                                alt={slotDef.label}
-                                className="h-full w-full object-cover object-top"
-                              />
+                              <div className="relative h-full w-full">
+                                <Image
+                                  src={current.url}
+                                  alt={slotDef.label}
+                                  fill
+                                  unoptimized
+                                  sizes="180px"
+                                  className="object-cover object-top"
+                                />
+                              </div>
                             )
                           ) : (
                             <div className="flex h-full flex-col items-center justify-center p-2 text-center text-xs text-[#7A5C5F]">
@@ -889,26 +937,16 @@ export function AdminPortalClient() {
 
                 <div>
                   <label className="mb-1 block text-xs font-extrabold uppercase tracking-wider text-[#7A5C5F]">
-                    Selling Price (₹) *
+                    Stock Quantity *
                   </label>
                   <input
                     type="number"
+                    min={0}
+                    max={999}
                     required
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
+                    value={stockQty}
+                    onChange={(e) => setStockQty(e.target.value)}
                     className="min-h-[46px] w-full rounded-xl border border-[#A8864A]/45 bg-[#FBF3E8] px-3.5 text-base font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-extrabold uppercase tracking-wider text-[#7A5C5F]">
-                    Original MRP (₹)
-                  </label>
-                  <input
-                    type="number"
-                    value={originalPrice}
-                    onChange={(e) => setOriginalPrice(e.target.value)}
-                    className="min-h-[46px] w-full rounded-xl border border-[#A8864A]/45 bg-[#FBF3E8] px-3.5 text-base font-semibold"
                   />
                 </div>
 
@@ -969,7 +1007,10 @@ export function AdminPortalClient() {
                       Length (m)
                     </label>
                     <input
-                      type="text"
+                      type="number"
+                      step="0.01"
+                      min="0.1"
+                      max="30"
                       value={lengthMeters}
                       onChange={(e) => setLengthMeters(e.target.value)}
                       className="min-h-[46px] w-full rounded-xl border border-[#A8864A]/45 bg-[#FBF3E8] px-3 text-base font-bold"
@@ -980,7 +1021,10 @@ export function AdminPortalClient() {
                       Width (m)
                     </label>
                     <input
-                      type="text"
+                      type="number"
+                      step="0.01"
+                      min="0.1"
+                      max="30"
                       value={widthMeters}
                       onChange={(e) => setWidthMeters(e.target.value)}
                       className="min-h-[46px] w-full rounded-xl border border-[#A8864A]/45 bg-[#FBF3E8] px-3 text-base font-bold"
@@ -991,7 +1035,10 @@ export function AdminPortalClient() {
                       Blouse (m)
                     </label>
                     <input
-                      type="text"
+                      type="number"
+                      step="0.01"
+                      min="0.1"
+                      max="30"
                       value={blouseMeters}
                       onChange={(e) => setBlouseMeters(e.target.value)}
                       className="min-h-[46px] w-full rounded-xl border border-[#A8864A]/45 bg-[#FBF3E8] px-3 text-base font-bold"
@@ -1121,7 +1168,7 @@ export function AdminPortalClient() {
                       type="button"
                       onClick={() => {
                         setQrTargetPath(`/saree/${s.slug}`);
-                        setQrTargetLabel(`${s.sku} • ${formatINR(s.price)}`);
+                        setQrTargetLabel(`${s.sku} • Ask on WhatsApp`);
                       }}
                       className={`rounded-full px-4 py-2 text-xs font-bold ${
                         qrTargetPath === `/saree/${s.slug}`
@@ -1139,6 +1186,7 @@ export function AdminPortalClient() {
                 key={qrTargetPath}
                 defaultPath={qrTargetPath}
                 label={qrTargetLabel}
+                whatsappNumber={settings.whatsappNumber}
               />
             </div>
           )}
@@ -1174,7 +1222,7 @@ export function AdminPortalClient() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-serif-tanvi text-2xl font-bold text-[#7B1E3A]">
-                            {formatINR(enq.totalAmount, settings.currencySymbol)}
+                            WhatsApp Price &amp; Availability Enquiry
                           </span>
                           <span className="text-xs font-bold text-[#7A5C5F]">
                             {new Date(enq.createdAt).toLocaleString()}
@@ -1215,7 +1263,7 @@ export function AdminPortalClient() {
                   Boutique &amp; WhatsApp Settings
                 </h1>
                 <p className="text-sm text-[#7A5C5F]">
-                  Update the owner WhatsApp number, boutique details, or Admin PIN anytime.
+                  Update the owner WhatsApp number, boutique details, or Admin Password anytime.
                 </p>
               </div>
 
@@ -1277,13 +1325,56 @@ export function AdminPortalClient() {
 
               <div>
                 <label className="mb-1 block text-xs font-extrabold uppercase tracking-wider text-[#7A5C5F]">
-                  Change Admin PIN (Leave blank to keep current)
+                  Shipping Details (Shown on Saree Pages)
+                </label>
+                <textarea
+                  rows={2}
+                  value={settings.shippingInfo}
+                  onChange={(e) =>
+                    setSettings({ ...settings, shippingInfo: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#A8864A]/45 bg-[#FBF3E8] p-3 text-sm font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-extrabold uppercase tracking-wider text-[#7A5C5F]">
+                  Returns &amp; Exchange Policy
+                </label>
+                <textarea
+                  rows={2}
+                  value={settings.returnsInfo}
+                  onChange={(e) =>
+                    setSettings({ ...settings, returnsInfo: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#A8864A]/45 bg-[#FBF3E8] p-3 text-sm font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-extrabold uppercase tracking-wider text-[#7A5C5F]">
+                  Payment Modes Info
+                </label>
+                <textarea
+                  rows={2}
+                  value={settings.paymentInfo}
+                  onChange={(e) =>
+                    setSettings({ ...settings, paymentInfo: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#A8864A]/45 bg-[#FBF3E8] p-3 text-sm font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-extrabold uppercase tracking-wider text-[#7A5C5F]">
+                  Change Admin Password (Leave blank to keep current)
                 </label>
                 <input
                   type="password"
-                  value={newPin}
-                  onChange={(e) => setNewPin(e.target.value)}
-                  placeholder="New 4–8 digit PIN"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Minimum 6 characters"
                   className="min-h-[46px] w-full rounded-xl border border-[#A8864A]/45 bg-[#FBF3E8] px-3.5 text-base font-semibold"
                 />
               </div>

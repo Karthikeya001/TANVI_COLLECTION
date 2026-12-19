@@ -2,26 +2,31 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import QRCode from "qrcode";
 import { Download, ExternalLink, Sparkles } from "lucide-react";
+import { BRAND_DEFAULTS } from "@/lib/defaults";
 
 export function BrandedQrCard({
   defaultPath = "/collections",
   title = "Scan • Explore • Shop on WhatsApp",
-  subtitle = "Scan with any phone camera to browse full saree looks, measurements & 1-click WhatsApp ordering",
+  subtitle = "Scan with any phone camera to browse full saree looks, measurements & 1-click WhatsApp enquiry",
   label = "Full Boutique Catalog",
+  whatsappNumber = BRAND_DEFAULTS.whatsappNumber,
 }: {
   defaultPath?: string;
   title?: string;
   subtitle?: string;
   label?: string;
+  whatsappNumber?: string;
 }) {
   const [targetUrl, setTargetUrl] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState("");
 
   useEffect(() => {
     const origin = window.location.origin;
-    setTargetUrl(`${origin}${defaultPath}`);
+    const sep = defaultPath.includes("?") ? "&" : "?";
+    setTargetUrl(`${origin}${defaultPath}${sep}src=qr`);
   }, [defaultPath]);
 
   useEffect(() => {
@@ -61,7 +66,7 @@ export function BrandedQrCard({
     // Load logo & QR
     const loadImg = (src: string) =>
       new Promise<HTMLImageElement>((resolve, reject) => {
-        const im = new Image();
+        const im = new window.Image();
         im.onload = () => resolve(im);
         im.onerror = reject;
         im.src = src;
@@ -124,7 +129,7 @@ export function BrandedQrCard({
 
       ctx.fillStyle = "#187A43";
       ctx.font = "bold 24px sans-serif";
-      ctx.fillText("WhatsApp: +91 6281827326", 450, 1142);
+      ctx.fillText(`WhatsApp: +${whatsappNumber}`, 450, 1142);
 
       const link = document.createElement("a");
       link.download = `tanvi-qr-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;
@@ -142,9 +147,12 @@ export function BrandedQrCard({
   return (
     <div className="tanvi-niche mx-auto max-w-md rounded-3xl p-6 text-center sm:p-8">
       <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#A8864A] bg-[#FBF3E8] p-1 shadow">
-        <img
+        <Image
           src="/images/tanvi-logo.webp"
           alt="Tanvi Collections"
+          width={80}
+          height={80}
+          sizes="80px"
           className="h-full w-full rounded-full object-cover"
         />
       </div>
@@ -163,9 +171,12 @@ export function BrandedQrCard({
 
       <div className="mx-auto mt-6 inline-block rounded-2xl border-2 border-[#A8864A]/55 bg-[#FFFAF3] p-4 shadow-md">
         {qrDataUrl ? (
-          <img
+          <Image
             src={qrDataUrl}
             alt="Tanvi Collections QR Code"
+            width={256}
+            height={256}
+            unoptimized
             className="h-56 w-56 sm:h-64 sm:w-64"
           />
         ) : (
