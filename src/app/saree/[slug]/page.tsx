@@ -82,7 +82,7 @@ export default async function SareeDetailPage({
       include: {
         collection: true,
         media: {
-          where: { slot: { in: ["FRONT", "BACK", "VIDEO"] } },
+          where: { slot: { in: [...ALLOWED_STOREFRONT_SLOTS] } },
           orderBy: { sortOrder: "asc" },
         },
       },
@@ -99,7 +99,7 @@ export default async function SareeDetailPage({
       include: {
         collection: true,
         media: {
-          where: { slot: { in: ["FRONT", "BACK", "VIDEO"] } },
+          where: { slot: { in: [...ALLOWED_STOREFRONT_SLOTS] } },
           orderBy: { sortOrder: "asc" },
         },
       },
@@ -168,6 +168,7 @@ export default async function SareeDetailPage({
     isFeatured: s.isFeatured,
     viewsCount: s.viewsCount,
     whatsappClicks: s.whatsappClicks,
+    angleCount: s.media.filter((m) => m.mediaType === "IMAGE").length,
     media: s.media.map((m) => ({
       id: m.id,
       sareeId: m.sareeId,
