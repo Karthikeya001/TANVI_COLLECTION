@@ -78,7 +78,7 @@ export default async function SareeDetailPage({
         collectionId: saree.collectionId,
       },
       orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
-      take: 6,
+      take: 3,
       include: {
         collection: true,
         media: {
@@ -95,7 +95,7 @@ export default async function SareeDetailPage({
     const fallback = await prisma.saree.findMany({
       where: { id: { notIn: excludeIds } },
       orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
-      take: 6 - relatedRaw.length,
+      take: 3 - relatedRaw.length,
       include: {
         collection: true,
         media: {

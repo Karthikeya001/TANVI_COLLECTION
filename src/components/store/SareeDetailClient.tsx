@@ -59,13 +59,11 @@ export function SareeDetailClient({
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     [CUSTOMER_QUESTION_GROUPS[0]?.category || "Blouse & Tailoring"]: true,
   });
-  const [showStickyTitle, setShowStickyTitle] = useState(false);
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [isTextareaFocused, setIsTextareaFocused] = useState(false);
   const [lightboxTriggerIdx, setLightboxTriggerIdx] = useState<number | null>(null);
   const [carouselDotIdx, setCarouselDotIdx] = useState(0);
 
-  const titleHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const primaryCtaRef = useRef<HTMLDivElement | null>(null);
   const angleCarouselRef = useRef<HTMLDivElement | null>(null);
 
@@ -99,20 +97,6 @@ export function SareeDetailClient({
     }
     fetch(`/api/sarees/${saree.id}/view`, { method: "POST" }).catch(() => {});
   }, [saree.id]);
-
-  // Compact sticky title bar appears when main H1 scrolls above header
-  useEffect(() => {
-    const el = titleHeadingRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setShowStickyTitle(!entry.isIntersecting && entry.boundingClientRect.top < 72);
-      },
-      { threshold: 0 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
 
   // Sticky Bottom Purchase Bar appears after scrolling past main CTAs
   useEffect(() => {
@@ -227,30 +211,6 @@ export function SareeDetailClient({
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-8 pt-3 sm:px-6 sm:pb-20 sm:pt-5">
-      {/* Compact Sticky Title Bar when H1 scrolls away */}
-      {showStickyTitle && (
-        <div className="m-sticky-title fixed inset-x-0 top-14 z-30 border-b border-[#A8864A]/35 bg-[#FFFAF3]/95 px-4 py-2 shadow-sm backdrop-blur-md sm:top-[73px]">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate font-serif-tanvi text-base font-bold text-[#3B1C22] sm:text-lg">
-                {saree.title}
-              </p>
-              <p className="truncate text-[11px] font-bold text-[#187A43]">
-                {isAvailable ? "Ask price on WhatsApp" : "Sold Out"} · SKU {saree.sku}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleDirectWhatsApp}
-              className="m-tap inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full bg-[#187A43] px-3.5 text-xs font-extrabold text-white"
-            >
-              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isAvailable ? "WhatsApp" : "Ask Availability"}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Desktop Top Breadcrumb Bar */}
       <div className="mb-5 hidden flex-wrap items-center justify-between gap-3 sm:flex">
         <Link
@@ -309,7 +269,6 @@ export function SareeDetailClient({
             </p>
 
             <h1
-              ref={titleHeadingRef}
               className="m-balance font-serif-tanvi mt-1.5 text-[25px] font-semibold leading-tight text-[#3B1C22] sm:mt-2 sm:text-4xl"
             >
               {saree.title}
@@ -341,8 +300,8 @@ export function SareeDetailClient({
               <MessageCircle className="h-4 w-4 shrink-0 text-[#187A43]" aria-hidden="true" />
               <span>
                 {isAvailable
-                  ? "Ask price on WhatsApp — reply within minutes"
-                  : "Sold Out · Ask on WhatsApp for restock or similar pieces"}
+                  ? "Ask price on WhatsApp"
+                  : "Sold Out · Ask on WhatsApp for restock"}
               </span>
             </div>
 
@@ -401,7 +360,7 @@ export function SareeDetailClient({
             <div className="flex items-center gap-2 text-[#7B1E3A]">
               <Ruler className="h-5 w-5 text-[#7D602B]" aria-hidden="true" />
               <h2 className="font-serif-tanvi text-[22px] font-semibold sm:text-3xl">
-                Measurements &amp; Fabric Details
+                Measurements &amp; Fabric
               </h2>
             </div>
 
@@ -434,27 +393,25 @@ export function SareeDetailClient({
                 <dd className="text-right font-bold text-[#3B1C22]">{saree.fabric}</dd>
               </div>
               <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="shrink-0 font-bold text-[#5F4347]">
-                  Border &amp; Zari Work
-                </dt>
+                <dt className="shrink-0 font-bold text-[#5F4347]">Border</dt>
                 <dd className="font-bold text-[#3B1C22] sm:text-right">
                   {saree.zariWork}
                 </dd>
               </div>
               <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="shrink-0 font-bold text-[#5F4347]">Blouse Included</dt>
+                <dt className="shrink-0 font-bold text-[#5F4347]">Blouse</dt>
                 <dd className="font-bold text-[#3B1C22] sm:text-right">
                   {saree.blouseNote}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 py-3">
-                <dt className="shrink-0 font-bold text-[#5F4347]">Approx. Weight</dt>
+                <dt className="shrink-0 font-bold text-[#5F4347]">Weight</dt>
                 <dd className="text-right font-bold tabular-nums text-[#3B1C22]">
                   {saree.weightGrams} g
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 py-3">
-                <dt className="shrink-0 font-bold text-[#5F4347]">Wash Care</dt>
+                <dt className="shrink-0 font-bold text-[#5F4347]">Care</dt>
                 <dd className="text-right font-bold text-[#3B1C22]">
                   {saree.careInstructions}
                 </dd>
@@ -520,11 +477,11 @@ export function SareeDetailClient({
             <div className="flex items-center gap-2 text-[#7B1E3A]">
               <HelpCircle className="h-5 w-5 text-[#7D602B]" aria-hidden="true" />
               <h2 className="font-serif-tanvi text-[22px] font-semibold sm:text-3xl">
-                Ask More Questions Before Buying
+                Have a Question?
               </h2>
             </div>
             <p className="mt-1.5 text-sm text-[#5F4347] sm:text-base">
-              Tap any common customer question below (or write your own), then tap Send:
+              Tap what you want to ask, then message us on WhatsApp:
             </p>
 
             <div className="mt-4 divide-y divide-[#A8864A]/25 rounded-xl border border-[#A8864A]/35 bg-[#FBF3E8]/60">

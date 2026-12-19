@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -156,13 +157,24 @@ export function RealismViewer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [fullscreenOpen, activeIdx, imageSlides, resetZoom]);
 
-  // Auto-scroll active thumbnail into view
+  const thumbRowRef = useRef<HTMLDivElement | null>(null);
   const thumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [mounted, setMounted] = useState(false);
+
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Horizontally center active thumbnail inside thumbRow ONLY (never scroll the page vertically)
+  useEffect(() => {
+    const row = thumbRowRef.current;
     const el = thumbRefs.current[activeIdx];
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-    }
+    if (!row || !el) return;
+    const targetLeft = el.offsetLeft - (row.clientWidth - el.clientWidth) / 2;
+    row.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: "smooth",
+    });
   }, [activeIdx]);
 
   // Main gallery swipe gestures (1x horizontal slide)
@@ -518,7 +530,10 @@ export function RealismViewer({
 
       {/* Thumbnails */}
       {imageSlides.length > 0 && (
-        <div className="m-no-scrollbar flex snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-5 sm:overflow-visible">
+        <div
+          ref={thumbRowRef}
+          className="m-no-scrollbar flex snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-5 sm:overflow-visible"
+        >
           {imageSlides.map((m, idx) => {
             const selected = mode === "angles" && activeIdx === idx;
             const label = m.label || SLOT_LABELS[m.slot] || m.slot;
@@ -559,124 +574,129 @@ export function RealismViewer({
         </div>
       )}
 
-      {/* Fullscreen Lightbox Modal with Focus Trap, Esc, Arrow Keys, Pinch-Zoom & Pan */}
-      {fullscreenOpen && activeSlide && (
-        <div
-          ref={lightboxRef}
-          tabIndex={-1}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#1B090F]/95 p-4 focus:outline-none"
-          onClick={closeLightbox}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Fullscreen saree gallery"
-        >
+      {/* Fullscreen Lightbox Portal (rendered at document.body z-[9999] so header/bars never overlap X button) */}
+      {mounted &&
+        fullscreenOpen &&
+        activeSlide &&
+        createPortal(
           <div
-            className="z-20 flex w-full max-w-4xl items-center justify-between"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <span className="rounded-full bg-[#3B1C22] px-3.5 py-1.5 text-xs font-bold tabular-nums text-[#FBF3E8]">
-              {activeLabel} ({activeIdx + 1}/{imageSlides.length})
-            </span>
-
-            <div className="flex items-center gap-2">
-              {transform.scale > 1 && (
-                <button
-                  type="button"
-                  onClick={resetZoom}
-                  aria-label="Reset zoom"
-                  className="m-tap flex h-11 w-11 items-center justify-center rounded-full bg-[#FBF3E8] text-[#3B1C22]"
-                >
-                  <RotateCcw className="h-5 w-5" aria-hidden="true" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() =>
-                  setTransform((prev) =>
-                    prev.scale > 1 ? { scale: 1, x: 0, y: 0 } : { scale: 2.2, x: 0, y: 0 }
-                  )
-                }
-                aria-label={transform.scale > 1 ? "Zoom out" : "Zoom in"}
-                className="m-tap flex h-11 w-11 items-center justify-center rounded-full bg-[#FBF3E8] text-[#3B1C22]"
-              >
-                {transform.scale > 1 ? (
-                  <ZoomOut className="h-5 w-5" aria-hidden="true" />
-                ) : (
-                  <ZoomIn className="h-5 w-5" aria-hidden="true" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={closeLightbox}
-                aria-label="Close fullscreen"
-                className="m-tap flex h-11 w-11 items-center justify-center rounded-full bg-[#FBF3E8] text-[#3B1C22]"
-              >
-                <X className="h-6 w-6" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          <div
-            ref={stageRef}
-            onClick={(e) => e.stopPropagation()}
-            onPointerDown={handleStagePointerDown}
-            onPointerMove={handleStagePointerMove}
-            onPointerUp={handleStagePointerUp}
-            onPointerCancel={handleStagePointerUp}
-            className="relative my-3 flex h-[72vh] w-full max-w-4xl touch-none select-none items-center justify-center overflow-hidden rounded-xl"
+            ref={lightboxRef}
+            tabIndex={-1}
+            className="fixed inset-0 z-[9999] flex flex-col items-center justify-between bg-[#1B090F]/95 p-4 sm:p-6 focus:outline-none"
+            onClick={closeLightbox}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Fullscreen saree gallery"
           >
             <div
-              className={`relative h-full w-full ${
-                isGesturing ? "transition-none" : "transition-transform duration-200"
-              }`}
-              style={{
-                transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
-              }}
-            >
-              <Image
-                src={activeSlide.url}
-                alt={`${activeLabel} - ${title}`}
-                fill
-                sizes="95vw"
-                draggable={false}
-                className="rounded-xl object-contain"
-              />
-            </div>
-          </div>
-
-          {imageSlides.length > 1 && (
-            <div
-              className="z-20 flex items-center gap-3"
+              className="z-20 flex w-full max-w-5xl items-center justify-between gap-2 pt-[env(safe-area-inset-top,0px)]"
               onClick={(e) => e.stopPropagation()}
             >
-              <button
-                type="button"
-                onClick={() => {
-                  resetZoom();
-                  setActiveIdx(
-                    (i) => (i - 1 + imageSlides.length) % imageSlides.length
-                  );
-                }}
-                aria-label="Previous fullscreen photo"
-                className="m-tap min-h-[44px] rounded-full bg-[#FBF3E8] px-5 text-sm font-bold text-[#3B1C22]"
-              >
-                ← Prev
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  resetZoom();
-                  setActiveIdx((i) => (i + 1) % imageSlides.length);
-                }}
-                aria-label="Next fullscreen photo"
-                className="m-tap min-h-[44px] rounded-full bg-[#FBF3E8] px-5 text-sm font-bold text-[#3B1C22]"
-              >
-                Next →
-              </button>
+              <span className="rounded-full bg-[#3B1C22] px-3.5 py-2 text-xs font-bold tabular-nums text-[#FBF3E8] shadow">
+                {activeLabel} ({activeIdx + 1}/{imageSlides.length})
+              </span>
+
+              <div className="flex items-center gap-2">
+                {transform.scale > 1 && (
+                  <button
+                    type="button"
+                    onClick={resetZoom}
+                    aria-label="Reset zoom"
+                    className="m-tap flex h-11 w-11 items-center justify-center rounded-full bg-[#FBF3E8] text-[#3B1C22] shadow"
+                  >
+                    <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTransform((prev) =>
+                      prev.scale > 1 ? { scale: 1, x: 0, y: 0 } : { scale: 2.2, x: 0, y: 0 }
+                    )
+                  }
+                  aria-label={transform.scale > 1 ? "Zoom out" : "Zoom in"}
+                  className="m-tap flex h-11 w-11 items-center justify-center rounded-full bg-[#FBF3E8] text-[#3B1C22] shadow"
+                >
+                  {transform.scale > 1 ? (
+                    <ZoomOut className="h-5 w-5" aria-hidden="true" />
+                  ) : (
+                    <ZoomIn className="h-5 w-5" aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={closeLightbox}
+                  aria-label="Close fullscreen"
+                  className="m-tap flex h-11 items-center gap-1.5 rounded-full bg-[#FBF3E8] px-3.5 text-sm font-extrabold text-[#3B1C22] shadow"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Close</span>
+                </button>
+              </div>
             </div>
-          )}
-        </div>
-      )}
+
+            <div
+              ref={stageRef}
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={handleStagePointerDown}
+              onPointerMove={handleStagePointerMove}
+              onPointerUp={handleStagePointerUp}
+              onPointerCancel={handleStagePointerUp}
+              className="relative my-2 flex flex-1 w-full max-w-5xl touch-none select-none items-center justify-center overflow-hidden rounded-xl"
+            >
+              <div
+                className={`relative h-full w-full ${
+                  isGesturing ? "transition-none" : "transition-transform duration-200"
+                }`}
+                style={{
+                  transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
+                }}
+              >
+                <Image
+                  src={activeSlide.url}
+                  alt={`${activeLabel} - ${title}`}
+                  fill
+                  sizes="95vw"
+                  draggable={false}
+                  className="rounded-xl object-contain"
+                />
+              </div>
+            </div>
+
+            {imageSlides.length > 1 && (
+              <div
+                className="z-20 flex items-center gap-3 pb-[env(safe-area-inset-bottom,0px)]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetZoom();
+                    setActiveIdx(
+                      (i) => (i - 1 + imageSlides.length) % imageSlides.length
+                    );
+                  }}
+                  aria-label="Previous fullscreen photo"
+                  className="m-tap min-h-[44px] rounded-full bg-[#FBF3E8] px-5 text-sm font-bold text-[#3B1C22] shadow"
+                >
+                  ← Prev
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetZoom();
+                    setActiveIdx((i) => (i + 1) % imageSlides.length);
+                  }}
+                  aria-label="Next fullscreen photo"
+                  className="m-tap min-h-[44px] rounded-full bg-[#FBF3E8] px-5 text-sm font-bold text-[#3B1C22] shadow"
+                >
+                  Next →
+                </button>
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

@@ -236,7 +236,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
                 href="/cart"
                 className="flex min-h-[44px] items-center hover:text-[#D1AE6E] sm:min-h-0"
               >
-                Saree Bag ({totalItems})
+                {totalItems > 0 ? `Saree Bag (${totalItems})` : "Saree Bag"}
               </Link>
               <Link
                 href="/qr"

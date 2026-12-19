@@ -74,7 +74,7 @@ async function main() {
     {
       slug: "crimson-violet-kanjivaram-silk",
       sku: "TC-RED-01",
-      title: "Crimson Scarlet Kanjivaram Silk with Violet Zari Border",
+      title: "Crimson Kanjivaram Silk Saree",
       collectionId: colMap["kanjivaram-heritage-silks"],
       fabric: "Pure Soft Kanjivaram Silk",
       zariWork: "Antique Gold Temple & Creeper Zari + Rani Striped Pallu",
@@ -101,7 +101,7 @@ async function main() {
     {
       slug: "dusty-rose-orange-kota-silk",
       sku: "TC-PNK-02",
-      title: "Dusty Rose Zari-Check Silk with Burnt-Orange Paisley Border",
+      title: "Dusty Rose Kota Silk Saree",
       collectionId: colMap["kota-light-festive"],
       fabric: "Lightweight Silk-Kota Blend",
       zariWork: "Horizontal Gold Hairline Stripes & Mango Paisley Zari Border",
@@ -128,7 +128,7 @@ async function main() {
     {
       slug: "royal-peacock-blue-checked-silk",
       sku: "TC-BLU-03",
-      title: "Royal Peacock-Blue Checked Silk with Silver Jaal Pallu",
+      title: "Peacock Blue Checked Silk Saree",
       collectionId: colMap["checked-peacock-silks"],
       fabric: "Handloom-Feel Checked Soft Silk",
       zariWork: "Silver-Lavender Chakra & Peacock Buttis + Full Brocade Pallu",
@@ -155,7 +155,7 @@ async function main() {
     {
       slug: "royal-wine-plum-brocade-silk",
       sku: "TC-PRP-04",
-      title: "Royal Wine-Plum Silk with Antique Gold Floral Brocade",
+      title: "Wine Plum Brocade Silk Saree",
       collectionId: colMap["royal-brocade-wine-silks"],
       fabric: "Rich Heritage Mulberry Silk",
       zariWork: "Antique Gold Floral Buttis & Scalloped Brocade Pallu",
@@ -182,7 +182,7 @@ async function main() {
     {
       slug: "burgundy-wine-copper-zari-silk",
       sku: "TC-MRN-05",
-      title: "Deep Burgundy Silk with Rust-Copper Lotus Brocade",
+      title: "Deep Burgundy Lotus Silk Saree",
       collectionId: colMap["royal-brocade-wine-silks"],
       fabric: "Pure Rich Lustrous Silk",
       zariWork: "Copper-Gold Diamond Lattice & Lotus Floral Zari",

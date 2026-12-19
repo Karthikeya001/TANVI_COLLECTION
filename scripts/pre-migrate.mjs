@@ -51,6 +51,32 @@ async function preMigrate() {
       `);
       console.log(`Cleaned obsolete 360/closeup SareeMedia rows: ${deletedCount}`);
     }
+
+    // Simplify verbose default saree titles in existing DB rows (only when unchanged from seed)
+    const sareeTable = await prisma.$queryRawUnsafe(`
+      SELECT EXISTS (
+        SELECT FROM information_schema.tables
+        WHERE table_schema = 'public' AND table_name = 'Saree'
+      ) AS "exists"
+    `);
+
+    if (sareeTable[0]?.exists) {
+      const renames = [
+        ["crimson-violet-kanjivaram-silk", "Crimson Scarlet Kanjivaram Silk with Violet Zari Border", "Crimson Kanjivaram Silk Saree"],
+        ["dusty-rose-orange-kota-silk", "Dusty Rose Zari-Check Silk with Burnt-Orange Paisley Border", "Dusty Rose Kota Silk Saree"],
+        ["royal-peacock-blue-checked-silk", "Royal Peacock-Blue Checked Silk with Silver Jaal Pallu", "Peacock Blue Checked Silk Saree"],
+        ["royal-wine-plum-brocade-silk", "Royal Wine-Plum Silk with Antique Gold Floral Brocade", "Wine Plum Brocade Silk Saree"],
+        ["burgundy-wine-copper-zari-silk", "Deep Burgundy Silk with Rust-Copper Lotus Brocade", "Deep Burgundy Lotus Silk Saree"],
+      ];
+      for (const [slug, oldTitle, newTitle] of renames) {
+        await prisma.$executeRawUnsafe(
+          `UPDATE "Saree" SET "title" = $1 WHERE "slug" = $2 AND "title" = $3`,
+          newTitle,
+          slug,
+          oldTitle
+        );
+      }
+    }
   } catch (err) {
     console.warn("Pre-migration notice:", err instanceof Error ? err.message : err);
   } finally {
