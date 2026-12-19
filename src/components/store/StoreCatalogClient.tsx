@@ -10,7 +10,6 @@ import {
   Rows2,
   Search,
   SlidersHorizontal,
-  Sparkles,
   X,
 } from "lucide-react";
 import type { CollectionDTO, SareeDTO } from "@/lib/types";
@@ -189,155 +188,108 @@ export function StoreCatalogClient({
       ? "Sarees"
       : initialCollections.find((c) => c.slug === selectedCollection)?.name || "Sarees";
 
-  const maxAngles = useMemo(() => {
-    const counts = initialSarees.map(
-      (s) => s.angleCount ?? s.media.filter((m) => m.mediaType === "IMAGE").length
-    );
-    return counts.length > 0 ? Math.max(...counts) : 5;
-  }, [initialSarees]);
-
-  const inStockCount = useMemo(
-    () => initialSarees.filter((s) => s.inStock && s.stockQty > 0).length,
-    [initialSarees]
-  );
-
   const showHydrationPending = onlySaved && !hydrated;
 
   return (
     <div>
-      {/* Editorial Hero Banner */}
+      {/* Compact Editorial Hero Banner */}
       <section className="relative overflow-hidden border-b border-[#A8864A]/35 bg-[#F3E0D6]">
         <div className="temple-pattern-bg pointer-events-none absolute inset-0 opacity-25 mix-blend-multiply" />
-        <div className="relative mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-12">
-          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end lg:gap-6">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#A8864A]/50 bg-[#FBF3E8]/90 px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#7B1E3A] sm:px-4 sm:py-1.5 sm:text-xs">
-                <Sparkles className="h-3.5 w-3.5 text-[#7D602B]" aria-hidden="true" />
-                <span>Tanvi QR Saree Catalog</span>
-              </div>
-              <h1 className="m-balance font-serif-tanvi mt-2.5 text-[28px] font-semibold leading-[1.15] text-[#5A0F26] sm:mt-3 sm:text-5xl lg:text-6xl">
-                See Every Angle Clearly. Ask on WhatsApp in 1 Click.
-              </h1>
-              <p className="mt-2.5 line-clamp-3 text-sm leading-[1.5] text-[#4D2A30] sm:mt-3 sm:line-clamp-none sm:text-lg sm:leading-relaxed">
-                Inspect Front Drape, Back &amp; Blouse, Open Pallu, Waist Pleats, and Wooden Stand with exact measurements—then message us on WhatsApp for pricing.
-              </p>
-            </div>
-
-            {/* Live Computed Stat Cards */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:w-auto">
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#A8864A]/45 bg-[#FBF3E8]/95 px-2 py-2.5 text-center sm:px-4 sm:py-3">
-                <p className="font-serif-tanvi whitespace-nowrap text-xl font-bold leading-none text-[#7B1E3A] tabular-nums sm:text-3xl">
-                  {inStockCount}
-                </p>
-                <p className="mt-1 text-[11px] font-bold text-[#5F4347] sm:text-xs">
-                  Ready Sarees
-                </p>
-              </div>
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#A8864A]/45 bg-[#FBF3E8]/95 px-2 py-2.5 text-center sm:px-4 sm:py-3">
-                <p className="font-serif-tanvi whitespace-nowrap text-xl font-bold leading-none text-[#7B1E3A] tabular-nums sm:text-3xl">
-                  {maxAngles}
-                </p>
-                <p className="mt-1 text-[11px] font-bold text-[#5F4347] sm:text-xs">
-                  Real Angles
-                </p>
-              </div>
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#A8864A]/45 bg-[#FBF3E8]/95 px-2 py-2.5 text-center sm:px-4 sm:py-3">
-                <p className="font-serif-tanvi whitespace-nowrap text-xl font-bold leading-none text-[#187A43] sm:text-3xl">
-                  1-Click
-                </p>
-                <p className="mt-1 text-[11px] font-bold text-[#5F4347] sm:text-xs">
-                  WhatsApp
-                </p>
-              </div>
-            </div>
+        <div className="relative mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
+          <div className="max-w-xl">
+            <h1 className="m-balance font-serif-tanvi text-[27px] font-semibold leading-[1.15] text-[#5A0F26] sm:text-[44px] sm:leading-[1.1]">
+              See Every Angle Clearly.
+            </h1>
+            <p className="mt-1.5 text-[14px] leading-snug text-[#4D2A30] sm:mt-2 sm:text-[17px]">
+              Every studio angle — then ask us on WhatsApp.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* Search + Compact Filters Button & Category Chips */}
-      <section className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 sm:pt-6">
-        <div className="rounded-2xl border border-[#A8864A]/40 bg-[#FFFAF3] p-3.5 shadow-sm sm:p-4">
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search
-                className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#7D602B]"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSearchQuery(val);
-                  syncUrl({ q: val });
-                }}
-                aria-label="Search sarees"
-                placeholder="Search sarees, colors, silk…"
-                className="h-12 w-full rounded-full border border-[#A8864A]/45 bg-[#FBF3E8] pl-11 pr-4 text-base text-[#3B1C22] placeholder:text-[#5F4347]/75 focus:border-[#7B1E3A] focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setFiltersOpen(true)}
-              aria-haspopup="dialog"
-              aria-expanded={filtersOpen}
-              className={`m-tap inline-flex h-12 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold ${
-                activeFilterCount > 0
-                  ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
-                  : "border-[#A8864A]/50 bg-[#FBF3E8] text-[#3B1C22]"
-              }`}
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>Filters</span>
-              {activeFilterCount > 0 && (
-                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#FBF3E8] px-1.5 text-xs font-extrabold tabular-nums text-[#7B1E3A]">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
+      {/* Flat Search + Filters Bar */}
+      <section className="mx-auto max-w-7xl px-4 pt-3.5 sm:px-6 sm:pt-5">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#7D602B]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSearchQuery(val);
+                syncUrl({ q: val });
+              }}
+              aria-label="Search sarees"
+              placeholder="Search sarees, colors, silk…"
+              className="h-12 w-full rounded-full border border-[#A8864A]/45 bg-[#FFFAF3] pl-11 pr-4 text-base text-[#3B1C22] placeholder:text-[#5F4347]/80 focus:border-[#7B1E3A] focus:outline-none"
+            />
           </div>
 
-          {/* Single-Line Category Horizontal Scroller with Scroll-Snap & Fade */}
-          <div className="m-no-scrollbar m-edge-fade mt-3 flex snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto pb-1 pr-6 sm:mt-4">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            aria-label="Filters"
+            aria-haspopup="dialog"
+            aria-expanded={filtersOpen}
+            className={`m-tap relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border text-sm font-bold sm:w-auto sm:gap-2 sm:px-4 ${
+              activeFilterCount > 0
+                ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
+                : "border-[#A8864A]/50 bg-[#FFFAF3] text-[#3B1C22]"
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#FBF3E8] px-1 text-[11px] font-extrabold tabular-nums text-[#7B1E3A] ring-1 ring-[#7B1E3A] sm:static sm:ring-0">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Single-Line Category Horizontal Scroller with Scroll-Snap & Fade */}
+        <div className="m-no-scrollbar m-edge-fade mt-3 flex snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto pb-0.5 pr-6">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCollection("all");
+              syncUrl({ collection: "all" });
+            }}
+            className={`m-tap h-10 shrink-0 snap-start whitespace-nowrap rounded-full border px-4 text-sm font-bold ${
+              selectedCollection === "all"
+                ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
+                : "border-[#A8864A]/45 bg-[#FFFAF3] text-[#3B1C22] hover:bg-[#F3E0D6]"
+            }`}
+          >
+            All
+          </button>
+          {initialCollections.map((col) => (
             <button
+              key={col.id}
               type="button"
               onClick={() => {
-                setSelectedCollection("all");
-                syncUrl({ collection: "all" });
+                setSelectedCollection(col.slug);
+                syncUrl({ collection: col.slug });
               }}
-              className={`m-tap min-h-[40px] shrink-0 snap-start whitespace-nowrap rounded-full border px-4 py-2 text-sm font-bold ${
-                selectedCollection === "all"
+              className={`m-tap h-10 shrink-0 snap-start whitespace-nowrap rounded-full border px-4 text-sm font-bold ${
+                selectedCollection === col.slug
                   ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
-                  : "border-[#A8864A]/45 bg-[#FBF3E8] text-[#3B1C22] hover:bg-[#F3E0D6]"
+                  : "border-[#A8864A]/45 bg-[#FFFAF3] text-[#3B1C22] hover:bg-[#F3E0D6]"
               }`}
             >
-              All ({initialSarees.length})
+              {col.name}
             </button>
-            {initialCollections.map((col) => (
-              <button
-                key={col.id}
-                type="button"
-                onClick={() => {
-                  setSelectedCollection(col.slug);
-                  syncUrl({ collection: col.slug });
-                }}
-                className={`m-tap min-h-[40px] shrink-0 snap-start whitespace-nowrap rounded-full border px-4 py-2 text-sm font-bold ${
-                  selectedCollection === col.slug
-                    ? "border-[#7B1E3A] bg-[#7B1E3A] text-[#FBF3E8]"
-                    : "border-[#A8864A]/45 bg-[#FBF3E8] text-[#3B1C22] hover:bg-[#F3E0D6]"
-                }`}
-              >
-                {col.name} ({col._count?.sarees ?? 0})
-              </button>
-            ))}
-          </div>
+          ))}
         </div>
       </section>
 
       {/* Saree Grid */}
-      <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8">
-        <div className="mb-4 flex items-baseline justify-between gap-3 sm:mb-5">
+      <section className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-6">
+        <div className="mb-3 flex items-baseline justify-between gap-3 sm:mb-5">
           <h2 className="m-balance font-serif-tanvi text-[26px] font-semibold leading-tight text-[#7B1E3A] sm:text-3xl">
             {activeHeading}
           </h2>

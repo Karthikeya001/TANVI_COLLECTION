@@ -136,7 +136,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
               <span className="font-serif-tanvi block truncate text-lg font-bold leading-none text-[#7B1E3A] sm:text-2xl">
                 {settings.brandName}
               </span>
-              <span className="mt-0.5 hidden truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7D602B] min-[380px]:block">
+              <span className="mt-0.5 hidden truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7D602B] sm:block">
                 {settings.tagline}
               </span>
             </div>
@@ -174,9 +174,11 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
             >
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Saree Bag</span>
-              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#7B1E3A] px-1.5 text-xs font-extrabold tabular-nums text-[#FBF3E8]">
-                {totalItems}
-              </span>
+              {totalItems > 0 && (
+                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#7B1E3A] px-1.5 text-xs font-extrabold tabular-nums text-[#FBF3E8]">
+                  {totalItems}
+                </span>
+              )}
             </button>
 
             <a

@@ -44,6 +44,8 @@ section[id] {
 
 .font-serif-tanvi {
   font-family: var(--font-serif);
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
 }
 
 .m-balance {
