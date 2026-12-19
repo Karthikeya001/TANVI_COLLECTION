@@ -9,7 +9,7 @@ async function preMigrate() {
   const prisma = new PrismaClient();
   try {
     // Safely cast String saree measurements to Double Precision without data loss
-    const cols = await prisma.$queryRawUnsafe<Array<{ column_name: string; data_type: string }>>(`
+    const cols = await prisma.$queryRawUnsafe(`
       SELECT column_name, data_type
       FROM information_schema.columns
       WHERE table_schema = 'public'
@@ -17,7 +17,7 @@ async function preMigrate() {
         AND column_name IN ('lengthMeters', 'widthMeters', 'blouseMeters')
     `);
 
-    const castTargets: Array<{ col: string; fallback: string }> = [
+    const castTargets = [
       { col: "lengthMeters", fallback: "5.5" },
       { col: "widthMeters", fallback: "1.1" },
       { col: "blouseMeters", fallback: "0.85" },
@@ -38,7 +38,7 @@ async function preMigrate() {
     }
 
     // Remove obsolete 360 spin / 10x closeup slots from SareeMedia if table exists
-    const mediaTable = await prisma.$queryRawUnsafe<Array<{ exists: boolean }>>(`
+    const mediaTable = await prisma.$queryRawUnsafe(`
       SELECT EXISTS (
         SELECT FROM information_schema.tables
         WHERE table_schema = 'public' AND table_name = 'SareeMedia'
