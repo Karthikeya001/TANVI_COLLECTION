@@ -75,8 +75,8 @@ export function SareeCard({
             />
           )}
 
-          {/* Top Left Realism Badges */}
-          <div className="absolute left-2 top-2 flex flex-wrap gap-1 sm:left-2.5 sm:top-2.5 sm:gap-1.5">
+          {/* Realism Badges: bottom-left on phones so top-right Heart never overlaps at 320px, top-left on sm+ */}
+          <div className="absolute bottom-2 left-2 right-2 flex flex-wrap gap-1 sm:bottom-auto sm:left-2.5 sm:right-14 sm:top-2.5 sm:gap-1.5">
             {hasSpin && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#3B1C22]/85 px-2 py-0.5 text-[11px] font-bold text-[#FBF3E8] backdrop-blur-sm sm:px-2.5 sm:py-1">
                 <RotateCw className="h-3 w-3 text-[#D1AE6E]" aria-hidden="true" />

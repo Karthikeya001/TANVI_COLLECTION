@@ -461,15 +461,15 @@ export function SareeDetailClient({ saree }: { saree: SareeDTO }) {
             <button
               type="button"
               onClick={handleDirectWhatsApp}
-              className="m-tap mt-4 flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[#187A43] px-6 text-[15px] font-extrabold text-white shadow-sm hover:bg-[#136336] sm:text-base"
+              className="m-tap mt-4 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#187A43] px-4 text-[13.5px] font-extrabold text-white shadow-sm hover:bg-[#136336] min-[375px]:text-[14.5px] sm:px-6 sm:text-base"
             >
-              <MessageCircle className="h-5 w-5" aria-hidden="true" />
-              <span>
+              <MessageCircle className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
+              <span className="whitespace-nowrap">
                 {selectedQuestions.length > 0
                   ? `Send ${selectedQuestions.length} ${
                       selectedQuestions.length === 1 ? "Question" : "Questions"
                     } on WhatsApp →`
-                  : "Send Saree & Order on WhatsApp →"}
+                  : "Send Order on WhatsApp →"}
               </span>
             </button>
 
