@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { StoreShell } from "@/components/store/StoreShell";
 import { StoreCatalogClient } from "@/components/store/StoreCatalogClient";
 import { getCatalogData } from "@/lib/catalog-queries";
+import CollectionsLoading from "./loading";
 
 export const revalidate = 60;
 
@@ -17,7 +18,7 @@ export default async function CollectionsPage() {
 
   return (
     <StoreShell>
-      <Suspense fallback={<div className="p-10 text-center">Loading Tanvi Collections...</div>}>
+      <Suspense fallback={<CollectionsLoading />}>
         <StoreCatalogClient
           initialCollections={collections}
           initialSarees={sarees}
