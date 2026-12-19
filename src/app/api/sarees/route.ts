@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { slugify } from "@/lib/store";
+import { ensureSeeded } from "@/lib/ensure-seeded";
 
 export async function GET(req: NextRequest) {
+  await ensureSeeded();
   const sp = req.nextUrl.searchParams;
   const collectionSlug = sp.get("collection")?.trim();
   const q = sp.get("q")?.trim();

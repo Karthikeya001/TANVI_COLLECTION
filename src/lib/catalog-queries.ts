@@ -1,10 +1,12 @@
 import { prisma } from "./prisma";
+import { ensureSeeded } from "./ensure-seeded";
 import type { CollectionDTO, SareeDTO } from "./types";
 
 export async function getCatalogData(): Promise<{
   collections: CollectionDTO[];
   sarees: SareeDTO[];
 }> {
+  await ensureSeeded();
   const [collections, sarees] = await Promise.all([
     prisma.collection.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],

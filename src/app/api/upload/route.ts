@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { put } from "@vercel/blob";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -6,7 +7,7 @@ import { isAdminAuthenticated } from "@/lib/auth";
 
 const ALLOWED_IMAGE_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"]);
 const ALLOWED_VIDEO_EXT = new Set([".mp4", ".webm", ".mov"]);
-const MAX_BYTES = 80 * 1024 * 1024; // 80 MB max for video/high-res uploads
+const MAX_BYTES = 80 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
   if (!(await isAdminAuthenticated())) {
@@ -35,10 +36,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const safeName = `${Date.now()}-${crypto.randomBytes(5).toString("hex")}${ext}`;
+
+    // Use Vercel Blob when deployed with BLOB_READ_WRITE_TOKEN
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const blob = await put(`sarees/${safeName}`, file, {
+        access: "public",
+      });
+      return NextResponse.json({
+        url: blob.url,
+        mediaType: isVideo ? "VIDEO" : "IMAGE",
+        originalName: file.name,
+        size: file.size,
+      });
+    }
+
+    // Local disk fallback during local development
     const uploadDir = path.join(process.cwd(), "public", "uploads", "sarees");
     await mkdir(uploadDir, { recursive: true });
-
-    const safeName = `${Date.now()}-${crypto.randomBytes(5).toString("hex")}${ext}`;
     const targetPath = path.join(uploadDir, safeName);
     const buffer = Buffer.from(await file.arrayBuffer());
     await writeFile(targetPath, buffer);
@@ -52,7 +67,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("Upload error:", err);
     return NextResponse.json(
-      { error: "Upload failed. Check server write permissions." },
+      { error: "Upload failed. Check Vercel Blob or server write permissions." },
       { status: 500 }
     );
   }

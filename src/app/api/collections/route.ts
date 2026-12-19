@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { slugify } from "@/lib/store";
+import { ensureSeeded } from "@/lib/ensure-seeded";
 
 export async function GET() {
+  await ensureSeeded();
   const collections = await prisma.collection.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     include: {

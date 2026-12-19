@@ -1,6 +1,8 @@
 import { prisma } from "./prisma";
+import { ensureSeeded } from "./ensure-seeded";
 
 export async function getPublicSettings() {
+  await ensureSeeded();
   const settings = await prisma.storeSettings.upsert({
     where: { id: "default" },
     update: {},

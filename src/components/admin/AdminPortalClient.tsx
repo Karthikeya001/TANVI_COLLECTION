@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { upload } from "@vercel/blob/client";
 import {
   BarChart3,
   CheckCircle2,
@@ -244,6 +245,30 @@ export function AdminPortalClient() {
   const handleFileUpload = async (slot: string, label: string, file: File) => {
     setUploadingSlot(slot);
     try {
+      const isVideo = file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name);
+      const blobStatus = await fetch("/api/upload/blob")
+        .then((r) => (r.ok ? r.json() : { blobEnabled: false }))
+        .catch(() => ({ blobEnabled: false }));
+
+      if (blobStatus?.blobEnabled) {
+        const cleanName = (file.name || "media").replace(/[^a-zA-Z0-9._-]/g, "_");
+        const blob = await upload(`sarees/${Date.now()}-${cleanName}`, file, {
+          access: "public",
+          handleUploadUrl: "/api/upload/blob",
+        });
+        setMediaSlots((prev) => ({
+          ...prev,
+          [slot]: {
+            slot,
+            mediaType: isVideo ? "VIDEO" : "IMAGE",
+            url: blob.url,
+            label,
+          },
+        }));
+        showToast(`Uploaded ${label}`);
+        return;
+      }
+
       const fd = new FormData();
       fd.append("file", file);
       const res = await fetch("/api/upload", { method: "POST", body: fd });

@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { ensureSeeded } from "@/lib/ensure-seeded";
 import { StoreShell } from "@/components/store/StoreShell";
 import { SareeDetailClient } from "@/components/store/SareeDetailClient";
 import { formatINR } from "@/lib/whatsapp";
@@ -13,6 +14,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
+  await ensureSeeded();
   const { slug } = await params;
   const saree = await prisma.saree.findFirst({
     where: { OR: [{ slug }, { id: slug }] },
@@ -42,6 +44,7 @@ export default async function SareeDetailPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  await ensureSeeded();
   const { slug } = await params;
   const saree = await prisma.saree.findFirst({
     where: { OR: [{ slug }, { id: slug }] },
