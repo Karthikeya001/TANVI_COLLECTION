@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #fbf3e8;
+  --peach: #f3e0d6;
+  --card: #f4e4d8;
+  --surface: #fffaf3;
+  --ink: #3b1c22;
+  --mute: #7a5c5f;
+  --burg: #7b1e3a;
+  --burg-deep: #5a0f26;
+  --gold: #a8864a;
+  --gold-lt: #d1ae6e;
+  --wa: #187a43;
+  --line: rgba(168, 134, 74, 0.34);
+  --line-burg: rgba(123, 30, 58, 0.18);
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Mulish", system-ui, -apple-system, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif-tanvi {
+  font-family: var(--font-serif);
+}
+
+/* Signature corner-bracket boutique frame from Tanvi Collections.html */
+.tanvi-niche {
+  position: relative;
+  background: linear-gradient(165deg, #fbf3e8 0%, #eed7c7 100%);
+  border: 1px solid rgba(168, 134, 74, 0.48);
+  box-shadow: 0 14px 36px rgba(59, 28, 34, 0.08);
+}
+
+.tanvi-niche::before,
+.tanvi-niche::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: var(--gold);
+  border-style: solid;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.tanvi-niche::before {
+  top: 6px;
+  left: 6px;
+  border-width: 1.5px 0 0 1.5px;
+}
+
+.tanvi-niche::after {
+  bottom: 6px;
+  right: 6px;
+  border-width: 0 1.5px 1.5px 0;
+}
+
+.temple-pattern-bg {
+  background-image: url("/images/temple-tile.webp");
+  background-repeat: repeat;
+  background-size: 160px 160px;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(168, 134, 74, 0.45);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--burg);
+}

@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model StoreSettings {
+  id             String   @id @default("default")
+  brandName      String   @default("Tanvi Collections")
+  tagline        String   @default("Wear your vibe.")
+  whatsappNumber String   @default("916281827326")
+  adminPin       String   @default("630189")
+  currencySymbol String   @default("₹")
+  boutiqueCity   String   @default("Nagaram, Secunderabad")
+  instagramUrl   String   @default("https://www.instagram.com/tanvi.__collections/")
+  updatedAt      DateTime @updatedAt
+}
+
+model Collection {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String   @default("")
+  sortOrder   Int      @default(0)
+  sarees      Saree[]
+  createdAt   DateTime @default(now())
+}
+
+model Saree {
+  id               String       @id @default(cuid())
+  slug             String       @unique
+  sku              String       @unique
+  title            String
+  collectionId     String
+  collection       Collection   @relation(fields: [collectionId], references: [id])
+  price            Int
+  originalPrice    Int?
+  fabric           String
+  zariWork         String
+  colorTone        String       @default("")
+  weightGrams      Int          @default(620)
+  careInstructions String       @default("Dry Clean Only")
+  lengthMeters     String       @default("5.5")
+  widthMeters      String       @default("1.1")
+  blouseMeters     String       @default("0.8")
+  blouseNote       String       @default("Unstitched matching silk blouse piece included")
+  description      String
+  inStock          Boolean      @default(true)
+  isFeatured       Boolean      @default(false)
+  viewsCount       Int          @default(0)
+  whatsappClicks   Int          @default(0)
+  media            SareeMedia[]
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+}
+
+model SareeMedia {
+  id        String   @id @default(cuid())
+  sareeId   String
+  saree     Saree    @relation(fields: [sareeId], references: [id], onDelete: Cascade)
+  slot      String   // FRONT | BACK | PALLU | PLEATS | STAND | CLOSEUP | VIDEO | SPIN_GIF
+  mediaType String   // IMAGE | VIDEO
+  url       String
+  label     String   @default("")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model EnquiryLog {
+  id               String   @id @default(cuid())
+  itemsJson        String
+  totalAmount      Int
+  customerMessage  String
+  customerName     String   @default("")
+  customerLocation String   @default("")
+  createdAt        DateTime @default(now())
+}
