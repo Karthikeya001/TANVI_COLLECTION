@@ -19,9 +19,7 @@ import {
 import { useCart } from "./CartProvider";
 import {
   CUSTOMER_QUESTION_GROUPS,
-  buildSareeAvailabilityMessage,
   buildWhatsAppOrderMessage,
-  buildWhatsAppUrl,
 } from "@/lib/whatsapp";
 
 export function WhatsAppComposer({
@@ -36,6 +34,9 @@ export function WhatsAppComposer({
     customerName,
     customerLocation,
     settings,
+    customer,
+    enquirySubmitting,
+    lastEnquiryResult,
     cartNotices,
     dismissCartNotices,
     validateCart,
@@ -45,6 +46,8 @@ export function WhatsAppComposer({
     setCustomerName,
     setCustomerLocation,
     sendWhatsAppOrder,
+    submitWhatsAppEnquiry,
+    openBuyerGate,
   } = useCart();
 
   const [selectedQuestions, setSelectedQuestions] = useState<string[]>([]);
@@ -86,11 +89,11 @@ export function WhatsAppComposer({
     customerLocation,
   ]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (inStockItems.length === 0) return;
-    const url = sendWhatsAppOrder(inStockItems, selectedQuestions, customMessage);
-    if (url) {
-      setLastWaUrl(url);
+    const res = await sendWhatsAppOrder(inStockItems, selectedQuestions, customMessage);
+    if (res) {
+      setLastWaUrl(res.whatsappUrl);
       setSelectedQuestions([]);
       setCustomMessage("");
     }
@@ -127,7 +130,12 @@ export function WhatsAppComposer({
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#187A43]" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-extrabold sm:text-base">
-                WhatsApp Enquiry Ready!
+                WhatsApp Enquiry Ready!{" "}
+                {lastEnquiryResult?.referenceCode && (
+                  <span className="ml-1 rounded-full bg-[#187A43] px-2.5 py-0.5 text-xs font-extrabold text-white">
+                    #{lastEnquiryResult.referenceCode}
+                  </span>
+                )}
               </p>
               <p className="mt-0.5 text-xs text-[#1E6B3E] sm:text-sm">
                 Our boutique team will reply shortly with current pricing and availability.
@@ -210,16 +218,6 @@ export function WhatsAppComposer({
         {items.map((item) => {
           const isAvailable = item.inStock !== false && (item.stockQty ?? 1) > 0;
           const cap = Math.max(1, item.stockQty ?? 99);
-          const askAvailUrl = buildWhatsAppUrl(
-            settings.whatsappNumber,
-            buildSareeAvailabilityMessage({
-              title: item.title,
-              sku: item.sku,
-              slug: item.slug,
-              originUrl: typeof window !== "undefined" ? window.location.origin : "",
-              soldOut: true,
-            })
-          );
 
           return (
             <div
@@ -272,14 +270,19 @@ export function WhatsAppComposer({
                       Ask price on WhatsApp
                     </span>
                   ) : (
-                    <a
-                      href={askAvailUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        submitWhatsAppEnquiry({
+                          type: "availability",
+                          items: [item],
+                          source: "bag",
+                        })
+                      }
                       className="inline-flex items-center gap-1.5 rounded-full bg-[#F3E0D6] px-3 py-1 text-xs font-extrabold text-[#7B1E3A] underline underline-offset-2"
                     >
                       Sold Out · Ask availability
-                    </a>
+                    </button>
                   )}
 
                   {isAvailable && (
@@ -425,20 +428,37 @@ export function WhatsAppComposer({
       <div className="sticky bottom-0 z-10 -mx-4 space-y-2.5 border-t border-[#A8864A]/35 bg-[#FBF3E8]/98 px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-3 shadow-[0_-6px_18px_rgba(59,28,34,0.08)] backdrop-blur-md sm:-mx-5 sm:px-5">
         <button
           type="button"
-          disabled={inStockItems.length === 0}
+          disabled={inStockItems.length === 0 || enquirySubmitting}
           onClick={handleSend}
           className="flex min-h-[54px] w-full items-center justify-center gap-3 rounded-full bg-[#187A43] px-6 py-3 text-base font-extrabold text-white shadow-lg transition hover:bg-[#136336] active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-[#5F4347]/50 sm:text-lg"
         >
           <MessageCircle className="h-5 w-5" aria-hidden="true" />
           <span>
-            {inStockItems.length === 0
+            {enquirySubmitting
+              ? "Preparing Verified WhatsApp..."
+              : inStockItems.length === 0
               ? "All Bag Items Sold Out"
-              : "Send on WhatsApp →"}
+              : customer?.profileComplete
+              ? "Send Verified Bag on WhatsApp →"
+              : "Verify & Send on WhatsApp →"}
           </span>
         </button>
 
         <p className="text-center text-xs font-medium text-[#5F4347]">
-          Opens WhatsApp with {settings.brandName} (+{settings.whatsappNumber}) · No pricing shown online
+          {customer?.email ? (
+            <>
+              Verified as <strong>{customer.email}</strong>{" "}
+              <button
+                type="button"
+                onClick={() => openBuyerGate(null)}
+                className="font-bold text-[#7B1E3A] underline underline-offset-2"
+              >
+                Edit mobile/city
+              </button>
+            </>
+          ) : (
+            `Verified WhatsApp Enquiry with ${settings.brandName} · Includes #TC ref code`
+          )}
         </p>
 
         {onContinueShopping && (

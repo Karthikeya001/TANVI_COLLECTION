@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { BRAND_DEFAULTS } from "./defaults";
+import { BRAND_DEFAULTS, getDefaultWhatsappNumber } from "./defaults";
 
 let seedPromise: Promise<void> | null = null;
 
@@ -21,7 +21,7 @@ async function runSeed() {
       id: BRAND_DEFAULTS.id,
       brandName: BRAND_DEFAULTS.brandName,
       tagline: BRAND_DEFAULTS.tagline,
-      whatsappNumber: BRAND_DEFAULTS.whatsappNumber,
+      whatsappNumber: getDefaultWhatsappNumber(),
       boutiqueCity: BRAND_DEFAULTS.boutiqueCity,
       instagramUrl: BRAND_DEFAULTS.instagramUrl,
       shippingInfo: BRAND_DEFAULTS.shippingInfo,

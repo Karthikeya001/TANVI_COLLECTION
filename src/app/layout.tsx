@@ -48,7 +48,7 @@ export default async function RootLayout({
     id: BRAND_DEFAULTS.id,
     brandName: BRAND_DEFAULTS.brandName,
     tagline: BRAND_DEFAULTS.tagline,
-    whatsappNumber: BRAND_DEFAULTS.whatsappNumber,
+    whatsappNumber: "",
     boutiqueCity: BRAND_DEFAULTS.boutiqueCity,
     instagramUrl: BRAND_DEFAULTS.instagramUrl,
     shippingInfo: BRAND_DEFAULTS.shippingInfo,

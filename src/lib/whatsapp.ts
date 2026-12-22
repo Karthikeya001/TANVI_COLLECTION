@@ -66,25 +66,90 @@ export const CUSTOMER_QUESTION_GROUPS: QuestionGroup[] = [
   },
 ];
 
+export const BUYING_TIMELINES = [
+  "Buying this week",
+  "Upcoming function",
+  "Just checking range",
+] as const;
+
+export const BUDGET_RANGES = [
+  "Under ₹4,000",
+  "₹4,000 – ₹7,000",
+  "₹7,000+",
+  "Bridal / Heirloom",
+] as const;
+
+function appendBuyerBlock(
+  lines: string[],
+  params: {
+    referenceCode?: string;
+    customerName?: string;
+    customerPhone?: string;
+    customerLocation?: string;
+    verifiedEmail?: string;
+    buyingTimeline?: string;
+    budgetRange?: string;
+  }
+) {
+  const {
+    referenceCode,
+    customerName = "",
+    customerPhone = "",
+    customerLocation = "",
+    verifiedEmail = "",
+    buyingTimeline = "",
+    budgetRange = "",
+  } = params;
+
+  lines.push("");
+  if (referenceCode) {
+    lines.push(`*Verified Enquiry Ref:* #${referenceCode}`);
+  }
+  if (customerName.trim()) lines.push(`*Name:* ${customerName.trim()}`);
+  if (customerPhone.trim()) {
+    const clean = customerPhone.replace(/[^\d]/g, "");
+    const formatted =
+      clean.length === 12 && clean.startsWith("91")
+        ? `+91 ${clean.slice(2, 7)} ${clean.slice(7)}`
+        : `+${clean}`;
+    lines.push(`*Mobile:* ${formatted}`);
+  }
+  if (customerLocation.trim()) {
+    lines.push(`*City / Pincode:* ${customerLocation.trim()}`);
+  }
+  if (verifiedEmail.trim()) {
+    lines.push(`*Verified Account:* ${verifiedEmail.trim()}`);
+  }
+  if (buyingTimeline.trim()) {
+    lines.push(`*Timeline:* ${buyingTimeline.trim()}`);
+  }
+  if (budgetRange.trim()) {
+    lines.push(`*Budget Comfort:* ${budgetRange.trim()}`);
+  }
+}
+
 export function buildWhatsAppOrderMessage(params: {
   items: CartItem[];
   selectedQuestions: string[];
   customMessage: string;
   customerName?: string;
+  customerPhone?: string;
   customerLocation?: string;
+  verifiedEmail?: string;
+  buyingTimeline?: string;
+  budgetRange?: string;
+  referenceCode?: string;
   originUrl?: string;
 }): string {
   const {
     items,
     selectedQuestions,
     customMessage,
-    customerName = "",
-    customerLocation = "",
     originUrl = "",
   } = params;
 
   const lines: string[] = [
-    "*NAMASTE TANVI COLLECTIONS — SAREE PRICE & ORDER ENQUIRY*",
+    "*NAMASTE TANVI COLLECTIONS — VERIFIED SAREE ENQUIRY*",
     "",
   ];
 
@@ -114,13 +179,9 @@ export function buildWhatsAppOrderMessage(params: {
     combinedNotes.forEach((q) => lines.push(`• ${q}`));
   }
 
-  if (customerName.trim() || customerLocation.trim()) {
-    lines.push("");
-    if (customerName.trim()) lines.push(`*Name:* ${customerName.trim()}`);
-    if (customerLocation.trim()) lines.push(`*Delivery City / Pincode:* ${customerLocation.trim()}`);
-  }
+  appendBuyerBlock(lines, params);
 
-  lines.push("", "_Sent via Tanvi Collections Live Catalog_");
+  lines.push("", "_Sent via Tanvi Collections Verified Catalog_");
   return lines.join("\n");
 }
 
@@ -130,6 +191,13 @@ export function buildSareeAvailabilityMessage(params: {
   slug: string;
   originUrl?: string;
   soldOut?: boolean;
+  referenceCode?: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerLocation?: string;
+  verifiedEmail?: string;
+  buyingTimeline?: string;
+  budgetRange?: string;
 }): string {
   const itemUrl = params.originUrl
     ? `${params.originUrl.replace(/\/$/, "")}/saree/${params.slug}`
@@ -148,6 +216,28 @@ export function buildSareeAvailabilityMessage(params: {
   if (itemUrl) {
     lines.push(`Link: ${itemUrl}`);
   }
+  appendBuyerBlock(lines, params);
+  return lines.join("\n");
+}
+
+export function buildGeneralWhatsAppMessage(params: {
+  referenceCode?: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerLocation?: string;
+  verifiedEmail?: string;
+  buyingTimeline?: string;
+  budgetRange?: string;
+  customMessage?: string;
+}): string {
+  const lines = [
+    "*NAMASTE TANVI COLLECTIONS — VERIFIED CATALOGUE ENQUIRY*",
+    "",
+    params.customMessage?.trim()
+      ? params.customMessage.trim()
+      : "I am browsing your QR Saree Catalog and would like pricing and availability help.",
+  ];
+  appendBuyerBlock(lines, params);
   return lines.join("\n");
 }
 

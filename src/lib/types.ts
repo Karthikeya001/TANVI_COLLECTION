@@ -78,3 +78,34 @@ export interface CartItem {
   inStock?: boolean;
   stockQty?: number;
 }
+
+export interface CustomerDTO {
+  id: string;
+  email: string;
+  name: string;
+  phone: string;
+  city: string;
+  buyingTimeline: string;
+  budgetRange: string;
+  isBlocked: boolean;
+  profileComplete: boolean;
+  authProvider: "google" | "email";
+}
+
+export interface CustomerAdminRow {
+  id: string;
+  email: string;
+  name: string;
+  phone: string;
+  city: string;
+  buyingTimeline: string;
+  budgetRange: string;
+  isBlocked: boolean;
+  blockedReason: string;
+  googleSub: string | null;
+  lastLoginAt: string;
+  createdAt: string;
+  _count: {
+    enquiries: number;
+  };
+}

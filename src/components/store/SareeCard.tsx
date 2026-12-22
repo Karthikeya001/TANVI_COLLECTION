@@ -6,7 +6,6 @@ import Image from "next/image";
 import { Eye, Heart, Layers, MessageCircle, Play, ShoppingBag } from "lucide-react";
 import type { SareeDTO } from "@/lib/types";
 import { useCart } from "@/components/cart/CartProvider";
-import { buildSareeAvailabilityMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -19,7 +18,7 @@ export function SareeCard({
   mobileCols?: 1 | 2;
   priority?: boolean;
 }) {
-  const { addItem, savedIds, toggleSaved, settings } = useCart();
+  const { addItem, savedIds, toggleSaved, submitWhatsAppEnquiry } = useCart();
   const [canHover, setCanHover] = useState(false);
 
   useEffect(() => {
@@ -66,16 +65,28 @@ export function SareeCard({
     );
   };
 
-  const askWaUrl = buildWhatsAppUrl(
-    settings.whatsappNumber,
-    buildSareeAvailabilityMessage({
-      title: saree.title,
-      sku: saree.sku,
-      slug: saree.slug,
-      originUrl: typeof window !== "undefined" ? window.location.origin : "",
-      soldOut: !isAvailable,
-    })
-  );
+  const handleAskAvailability = () => {
+    void submitWhatsAppEnquiry({
+      type: "availability",
+      items: [
+        {
+          sareeId: saree.id,
+          slug: saree.slug,
+          sku: saree.sku,
+          title: saree.title,
+          imageUrl: frontImg,
+          fabric: saree.fabric,
+          lengthMeters: saree.lengthMeters,
+          widthMeters: saree.widthMeters,
+          blouseMeters: saree.blouseMeters,
+          quantity: 1,
+          inStock: false,
+          stockQty: saree.stockQty,
+        },
+      ],
+      source: "card",
+    });
+  };
 
   const isCompactTwoCol = mobileCols === 2;
 
@@ -228,17 +239,16 @@ export function SareeCard({
                 <span>Add to Bag</span>
               </button>
             ) : (
-              <a
-                href={askWaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={handleAskAvailability}
                 className={`m-tap relative z-20 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[#187A43] px-3 text-center text-[12px] font-bold text-white hover:bg-[#136336] sm:order-2 sm:min-h-[46px] sm:text-[13px] ${
                   isCompactTwoCol ? "w-full" : "order-2"
                 }`}
               >
                 <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Ask availability on WhatsApp</span>
-              </a>
+              </button>
             )}
 
             <span

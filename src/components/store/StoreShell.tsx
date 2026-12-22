@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useCart } from "@/components/cart/CartProvider";
 import { CartDrawer } from "@/components/cart/CartDrawer";
-import { buildSareeAvailabilityMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
+import { BuyerGateModal } from "@/components/auth/BuyerGateModal";
 import { useModalA11y } from "@/lib/use-modal-a11y";
 
 function QrScanTracker() {
@@ -50,6 +50,12 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
     snackbar,
     dismissSnackbar,
     activeSaree,
+    customer,
+    authErrorBanner,
+    dismissAuthErrorBanner,
+    openBuyerGate,
+    logoutCustomer,
+    submitWhatsAppEnquiry,
   } = useCart();
   const [scrolled, setScrolled] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
@@ -70,21 +76,32 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const directWaUrl = activeSaree
-    ? buildWhatsAppUrl(
-        settings.whatsappNumber,
-        buildSareeAvailabilityMessage({
-          title: activeSaree.title,
-          sku: activeSaree.sku,
-          slug: activeSaree.slug,
-          originUrl: typeof window !== "undefined" ? window.location.origin : "",
-          soldOut: !activeSaree.inStock,
-        })
-      )
-    : buildWhatsAppUrl(
-        settings.whatsappNumber,
-        "Namaste Tanvi Collections! I am browsing your QR Saree Catalog and would like pricing and availability help."
-      );
+  const handleHeaderWhatsApp = () => {
+    if (activeSaree) {
+      void submitWhatsAppEnquiry({
+        type: activeSaree.inStock ? "items" : "availability",
+        items: [
+          {
+            sareeId: activeSaree.id,
+            slug: activeSaree.slug,
+            sku: activeSaree.sku,
+            title: activeSaree.title,
+            imageUrl: "",
+            fabric: activeSaree.fabric,
+            lengthMeters: activeSaree.lengthMeters,
+            widthMeters: activeSaree.widthMeters,
+            blouseMeters: activeSaree.blouseMeters,
+            quantity: 1,
+            inStock: activeSaree.inStock,
+            stockQty: activeSaree.stockQty,
+          },
+        ],
+        source: "header",
+      });
+      return;
+    }
+    void submitWhatsAppEnquiry({ type: "general", source: "header" });
+  };
 
   const isCatalogActive = pathname === "/" || pathname.startsWith("/collections");
   const isCartActive = pathname === "/cart";
@@ -181,10 +198,9 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
               )}
             </button>
 
-            <a
-              href={directWaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={handleHeaderWhatsApp}
               aria-label={
                 activeSaree
                   ? `Ask about ${activeSaree.title} on WhatsApp`
@@ -194,7 +210,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">WhatsApp</span>
-            </a>
+            </button>
           </div>
         </div>
       </header>
@@ -262,11 +278,57 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <p className="border-t border-[#D1AE6E]/20 pt-4 text-xs text-[#DFC5B8]">
-            Privacy note: Your name and city are only used to answer your enquiry on WhatsApp.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D1AE6E]/20 pt-4 text-xs text-[#DFC5B8]">
+            <p>
+              Privacy note: Your verified email, mobile number, and city are only used to answer your saree enquiries on WhatsApp.
+            </p>
+            {customer ? (
+              <p className="font-semibold text-[#FBF3E8]">
+                Verified as {customer.email}{" "}
+                <button
+                  type="button"
+                  onClick={() => openBuyerGate(null)}
+                  className="ml-2 underline underline-offset-2 text-[#D1AE6E]"
+                >
+                  Edit details
+                </button>
+                <button
+                  type="button"
+                  onClick={logoutCustomer}
+                  className="ml-2 underline underline-offset-2 text-[#DFC5B8]"
+                >
+                  Sign out
+                </button>
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openBuyerGate(null)}
+                className="font-bold text-[#D1AE6E] underline underline-offset-2"
+              >
+                Buyer Sign In
+              </button>
+            )}
+          </div>
         </div>
       </footer>
+
+      {authErrorBanner && (
+        <div
+          role="alert"
+          className="fixed inset-x-3 top-16 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-[#7B1E3A]/40 bg-[#F3E0D6] px-4 py-3 text-xs font-bold text-[#5A0F26] shadow-lg"
+        >
+          <span>{authErrorBanner}</span>
+          <button
+            type="button"
+            onClick={dismissAuthErrorBanner}
+            aria-label="Dismiss error"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-black/5"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Added to Bag Toast / Snackbar */}
       {snackbar.visible && (
@@ -435,6 +497,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       )}
 
       <CartDrawer />
+      <BuyerGateModal />
     </div>
   );
 }

@@ -1,18 +1,18 @@
 import { prisma } from "./prisma";
 import { ensureSeeded } from "./ensure-seeded";
-import { BRAND_DEFAULTS } from "./defaults";
+import { BRAND_DEFAULTS, getDefaultWhatsappNumber } from "./defaults";
 import type { StoreSettingsDTO } from "./types";
 
-export async function getPublicSettings(): Promise<StoreSettingsDTO> {
+async function getOrCreateSettingsRow() {
   await ensureSeeded();
-  const settings = await prisma.storeSettings.upsert({
+  return prisma.storeSettings.upsert({
     where: { id: BRAND_DEFAULTS.id },
     update: {},
     create: {
       id: BRAND_DEFAULTS.id,
       brandName: BRAND_DEFAULTS.brandName,
       tagline: BRAND_DEFAULTS.tagline,
-      whatsappNumber: BRAND_DEFAULTS.whatsappNumber,
+      whatsappNumber: getDefaultWhatsappNumber(),
       boutiqueCity: BRAND_DEFAULTS.boutiqueCity,
       instagramUrl: BRAND_DEFAULTS.instagramUrl,
       shippingInfo: BRAND_DEFAULTS.shippingInfo,
@@ -20,7 +20,30 @@ export async function getPublicSettings(): Promise<StoreSettingsDTO> {
       paymentInfo: BRAND_DEFAULTS.paymentInfo,
     },
   });
+}
 
+/**
+ * Public storefront settings.
+ * Intentionally omits the boutique WhatsApp phone number so unauthenticated
+ * HTML/JSON never exposes the owner's direct number before customer verification.
+ */
+export async function getPublicSettings(): Promise<StoreSettingsDTO> {
+  const settings = await getOrCreateSettingsRow();
+  return {
+    id: settings.id,
+    brandName: settings.brandName,
+    tagline: settings.tagline,
+    whatsappNumber: "",
+    boutiqueCity: settings.boutiqueCity,
+    instagramUrl: settings.instagramUrl,
+    shippingInfo: settings.shippingInfo,
+    returnsInfo: settings.returnsInfo,
+    paymentInfo: settings.paymentInfo,
+  };
+}
+
+export async function getAdminSettings(): Promise<StoreSettingsDTO> {
+  const settings = await getOrCreateSettingsRow();
   return {
     id: settings.id,
     brandName: settings.brandName,
@@ -32,6 +55,11 @@ export async function getPublicSettings(): Promise<StoreSettingsDTO> {
     returnsInfo: settings.returnsInfo,
     paymentInfo: settings.paymentInfo,
   };
+}
+
+export async function getBoutiqueWhatsappNumber(): Promise<string> {
+  const settings = await getOrCreateSettingsRow();
+  return settings.whatsappNumber || getDefaultWhatsappNumber();
 }
 
 export function slugify(input: string): string {

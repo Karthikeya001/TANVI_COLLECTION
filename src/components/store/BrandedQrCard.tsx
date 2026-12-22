@@ -5,14 +5,13 @@ import Link from "next/link";
 import Image from "next/image";
 import QRCode from "qrcode";
 import { Download, ExternalLink, Sparkles } from "lucide-react";
-import { BRAND_DEFAULTS } from "@/lib/defaults";
 
 export function BrandedQrCard({
   defaultPath = "/collections",
   title = "Scan • Explore • Shop on WhatsApp",
   subtitle = "Scan with any phone camera to browse full saree looks, measurements & 1-click WhatsApp enquiry",
   label = "Full Boutique Catalog",
-  whatsappNumber = BRAND_DEFAULTS.whatsappNumber,
+  whatsappNumber = "",
 }: {
   defaultPath?: string;
   title?: string;
@@ -129,7 +128,13 @@ export function BrandedQrCard({
 
       ctx.fillStyle = "#187A43";
       ctx.font = "bold 24px sans-serif";
-      ctx.fillText(`WhatsApp: +${whatsappNumber}`, 450, 1142);
+      ctx.fillText(
+        whatsappNumber
+          ? `WhatsApp: +${whatsappNumber}`
+          : "Verified WhatsApp Enquiry via Tanvi Catalog",
+        450,
+        1142
+      );
 
       const link = document.createElement("a");
       link.download = `tanvi-qr-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;

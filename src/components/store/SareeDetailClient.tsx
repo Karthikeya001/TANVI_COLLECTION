@@ -22,11 +22,7 @@ import type { SareeDTO } from "@/lib/types";
 import { RealismViewer } from "./RealismViewer";
 import { SareeCard } from "./SareeCard";
 import { useCart } from "@/components/cart/CartProvider";
-import {
-  CUSTOMER_QUESTION_GROUPS,
-  buildSareeAvailabilityMessage,
-  buildWhatsAppUrl,
-} from "@/lib/whatsapp";
+import { CUSTOMER_QUESTION_GROUPS } from "@/lib/whatsapp";
 
 const HIDDEN_SLOTS = new Set(["SPIN_GIF", "CLOSEUP"]);
 
@@ -47,6 +43,7 @@ export function SareeDetailClient({
     toggleSaved,
     settings,
     sendWhatsAppOrder,
+    submitWhatsAppEnquiry,
     setActiveSaree,
   } = useCart();
 
@@ -72,13 +69,31 @@ export function SareeDetailClient({
   // Register context-aware saree with StoreShell header WhatsApp CTA
   useEffect(() => {
     setActiveSaree({
+      id: saree.id,
       title: saree.title,
       sku: saree.sku,
       slug: saree.slug,
+      fabric: saree.fabric,
+      lengthMeters: saree.lengthMeters,
+      widthMeters: saree.widthMeters,
+      blouseMeters: saree.blouseMeters,
       inStock: isAvailable,
+      stockQty: saree.stockQty,
     });
     return () => setActiveSaree(null);
-  }, [saree.title, saree.sku, saree.slug, isAvailable, setActiveSaree]);
+  }, [
+    saree.id,
+    saree.title,
+    saree.sku,
+    saree.slug,
+    saree.fabric,
+    saree.lengthMeters,
+    saree.widthMeters,
+    saree.blouseMeters,
+    saree.stockQty,
+    isAvailable,
+    setActiveSaree,
+  ]);
 
   useEffect(() => {
     setSelectedQuestions([]);
@@ -139,28 +154,22 @@ export function SareeDetailClient({
     );
   };
 
-  const handleDirectWhatsApp = () => {
+  const handleDirectWhatsApp = async () => {
     if (!isAvailable) {
-      const availUrl = buildWhatsAppUrl(
-        settings.whatsappNumber,
-        buildSareeAvailabilityMessage({
-          title: saree.title,
-          sku: saree.sku,
-          slug: saree.slug,
-          originUrl: typeof window !== "undefined" ? window.location.origin : "",
-          soldOut: true,
-        })
-      );
-      window.open(availUrl, "_blank", "noopener,noreferrer");
+      await submitWhatsAppEnquiry({
+        type: "availability",
+        items: [{ ...cartItemPayload, quantity: 1 }],
+        source: "detail",
+      });
       return;
     }
 
-    const url = sendWhatsAppOrder(
+    const res = await sendWhatsAppOrder(
       [{ ...cartItemPayload, quantity: 1 }],
       selectedQuestions,
       customMessage
     );
-    if (url) {
+    if (res) {
       setSelectedQuestions([]);
       setCustomMessage("");
     }

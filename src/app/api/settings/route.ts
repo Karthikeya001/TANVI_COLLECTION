@@ -7,11 +7,12 @@ import {
   isAdminAuthenticated,
   signSessionToken,
 } from "@/lib/auth";
-import { getPublicSettings } from "@/lib/store";
+import { getAdminSettings, getPublicSettings } from "@/lib/store";
 import { revalidateStorefront } from "@/lib/revalidate-store";
 
 export async function GET() {
-  const settings = await getPublicSettings();
+  const isAdmin = await isAdminAuthenticated();
+  const settings = isAdmin ? await getAdminSettings() : await getPublicSettings();
   return NextResponse.json({ settings });
 }
 

@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { BRAND_DEFAULTS } from "../src/lib/defaults";
+import { BRAND_DEFAULTS, getDefaultWhatsappNumber } from "../src/lib/defaults";
 
 const prisma = new PrismaClient();
 
@@ -11,7 +11,7 @@ async function main() {
       id: BRAND_DEFAULTS.id,
       brandName: BRAND_DEFAULTS.brandName,
       tagline: BRAND_DEFAULTS.tagline,
-      whatsappNumber: BRAND_DEFAULTS.whatsappNumber,
+      whatsappNumber: getDefaultWhatsappNumber(),
       boutiqueCity: BRAND_DEFAULTS.boutiqueCity,
       instagramUrl: BRAND_DEFAULTS.instagramUrl,
       shippingInfo: BRAND_DEFAULTS.shippingInfo,

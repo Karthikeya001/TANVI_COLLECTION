@@ -17,22 +17,37 @@ import {
   Plus,
   QrCode,
   Settings,
+  ShieldBan,
+  ShieldCheck,
   Trash2,
   Upload,
+  Users,
   X,
 } from "lucide-react";
-import type { CollectionDTO, SareeDTO, StoreSettingsDTO } from "@/lib/types";
+import type {
+  CollectionDTO,
+  CustomerAdminRow,
+  SareeDTO,
+  StoreSettingsDTO,
+} from "@/lib/types";
 import { BRAND_DEFAULTS } from "@/lib/defaults";
 import { BrandedQrCard } from "@/components/store/BrandedQrCard";
 
-type AdminTab = "dashboard" | "editor" | "qr" | "enquiries" | "settings";
+type AdminTab = "dashboard" | "editor" | "qr" | "enquiries" | "customers" | "settings";
 
 interface EnquiryItem {
   id: string;
+  referenceCode?: string | null;
+  customerId?: string | null;
+  customerEmail?: string;
+  customerPhone?: string;
   itemsJson: string;
   customerMessage: string;
   customerName: string;
   customerLocation: string;
+  buyingTimeline?: string;
+  budgetRange?: string;
+  source?: string;
   createdAt: string;
 }
 
@@ -68,6 +83,9 @@ export function AdminPortalClient() {
   const [sarees, setSarees] = useState<SareeDTO[]>([]);
   const [collections, setCollections] = useState<CollectionDTO[]>([]);
   const [enquiries, setEnquiries] = useState<EnquiryItem[]>([]);
+  const [customers, setCustomers] = useState<CustomerAdminRow[]>([]);
+  const [enquirySearch, setEnquirySearch] = useState("");
+  const [customerSearch, setCustomerSearch] = useState("");
   const [stats, setStats] = useState({
     totalSarees: 0,
     inStockCount: 0,
@@ -80,7 +98,7 @@ export function AdminPortalClient() {
     id: BRAND_DEFAULTS.id,
     brandName: BRAND_DEFAULTS.brandName,
     tagline: BRAND_DEFAULTS.tagline,
-    whatsappNumber: BRAND_DEFAULTS.whatsappNumber,
+    whatsappNumber: "",
     boutiqueCity: BRAND_DEFAULTS.boutiqueCity,
     instagramUrl: BRAND_DEFAULTS.instagramUrl,
     shippingInfo: BRAND_DEFAULTS.shippingInfo,
@@ -127,10 +145,11 @@ export function AdminPortalClient() {
   };
 
   const loadAll = useCallback(async () => {
-    const [sareesRes, colsRes, enqRes, setRes] = await Promise.all([
+    const [sareesRes, colsRes, enqRes, custRes, setRes] = await Promise.all([
       fetch("/api/sarees"),
       fetch("/api/collections"),
       fetch("/api/enquiries"),
+      fetch("/api/admin/customers"),
       fetch("/api/settings"),
     ]);
 
@@ -149,11 +168,35 @@ export function AdminPortalClient() {
       setEnquiries(d.enquiries || []);
       if (d.stats) setStats(d.stats);
     }
+    if (custRes.ok) {
+      const d = await custRes.json();
+      setCustomers(d.customers || []);
+    }
     if (setRes.ok) {
       const d = await setRes.json();
       if (d.settings) setSettings(d.settings);
     }
   }, []);
+
+  const handleToggleCustomerBlock = async (custId: string, block: boolean) => {
+    const res = await fetch(`/api/admin/customers/${custId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        isBlocked: block,
+        blockedReason: block ? "Blocked from WhatsApp enquiries by boutique admin" : "",
+      }),
+    });
+    if (res.ok) {
+      const d = await res.json();
+      if (d.customer) {
+        setCustomers((prev) =>
+          prev.map((c) => (c.id === custId ? d.customer : c))
+        );
+      }
+      showToast(block ? "Customer blocked" : "Customer unblocked");
+    }
+  };
 
   useEffect(() => {
     fetch("/api/admin/auth")
@@ -564,6 +607,7 @@ export function AdminPortalClient() {
               { id: "editor", label: editingId ? "Edit Saree" : "Add New Saree", icon: Plus },
               { id: "qr", label: "QR Poster Studio", icon: QrCode },
               { id: "enquiries", label: `WhatsApp Orders (${enquiries.length})`, icon: MessageSquare },
+              { id: "customers", label: `Verified Buyers (${customers.length})`, icon: Users },
               { id: "settings", label: "Store Settings", icon: Settings },
             ].map((item) => {
               const Icon = item.icon;
@@ -1193,61 +1237,224 @@ export function AdminPortalClient() {
 
           {tab === "enquiries" && (
             <div className="space-y-5">
-              <div>
-                <h1 className="font-serif-tanvi text-4xl font-bold text-[#7B1E3A]">
-                  WhatsApp Enquiries Log
-                </h1>
-                <p className="text-sm text-[#7A5C5F]">
-                  Every time a customer taps 1-Click Order on WhatsApp, their shortlist &amp; questions are saved here too.
-                </p>
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h1 className="font-serif-tanvi text-4xl font-bold text-[#7B1E3A]">
+                    Verified WhatsApp Enquiries
+                  </h1>
+                  <p className="text-sm text-[#7A5C5F]">
+                    Verify every incoming WhatsApp message using its <strong className="text-[#3B1C22]">#TC-XXXXX</strong> reference code.
+                  </p>
+                </div>
+                <input
+                  type="search"
+                  value={enquirySearch}
+                  onChange={(e) => setEnquirySearch(e.target.value)}
+                  placeholder="Search #TC code, phone, email..."
+                  className="min-h-[44px] w-full rounded-xl border border-[#A8864A]/45 bg-[#FFFAF3] px-3.5 text-sm sm:w-72"
+                />
               </div>
 
               {enquiries.length === 0 ? (
                 <div className="rounded-2xl border border-[#A8864A]/40 bg-[#FFFAF3] p-10 text-center text-[#7A5C5F]">
-                  No WhatsApp enquiries logged yet. Once shoppers tap “Order / Ask on WhatsApp”, they appear here!
+                  No WhatsApp enquiries logged yet. Once verified shoppers tap “Order / Ask on WhatsApp”, they appear here!
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {enquiries.map((enq) => {
-                    let parsedItems: Array<{ title: string; sku: string; quantity: number }> = [];
-                    try {
-                      parsedItems = JSON.parse(enq.itemsJson);
-                    } catch {
-                      parsedItems = [];
-                    }
-                    return (
-                      <div
-                        key={enq.id}
-                        className="rounded-2xl border border-[#A8864A]/40 bg-[#FFFAF3] p-4 shadow-sm"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-serif-tanvi text-2xl font-bold text-[#7B1E3A]">
-                            WhatsApp Price &amp; Availability Enquiry
-                          </span>
-                          <span className="text-xs font-bold text-[#7A5C5F]">
-                            {new Date(enq.createdAt).toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="mt-2 space-y-1 text-sm font-semibold text-[#3B1C22]">
-                          {parsedItems.map((it, i) => (
-                            <p key={i}>
-                              • {it.title} ({it.sku}) × {it.quantity}
+                  {enquiries
+                    .filter((enq) => {
+                      const q = enquirySearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        (enq.referenceCode || "").toLowerCase().includes(q) ||
+                        (enq.customerPhone || "").toLowerCase().includes(q) ||
+                        (enq.customerEmail || "").toLowerCase().includes(q) ||
+                        enq.customerName.toLowerCase().includes(q) ||
+                        enq.customerLocation.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((enq) => {
+                      let parsedItems: Array<{ title: string; sku: string; quantity: number }> = [];
+                      try {
+                        parsedItems = JSON.parse(enq.itemsJson);
+                      } catch {
+                        parsedItems = [];
+                      }
+                      const linkedCust = enq.customerId
+                        ? customers.find((c) => c.id === enq.customerId)
+                        : undefined;
+                      return (
+                        <div
+                          key={enq.id}
+                          className="rounded-2xl border border-[#A8864A]/40 bg-[#FFFAF3] p-4 shadow-sm"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {enq.referenceCode && (
+                                <span className="rounded-full bg-[#187A43] px-3 py-1 text-xs font-extrabold tracking-wide text-white">
+                                  #{enq.referenceCode}
+                                </span>
+                              )}
+                              <span className="font-serif-tanvi text-2xl font-bold text-[#7B1E3A]">
+                                {parsedItems.length > 0
+                                  ? "Saree Enquiry"
+                                  : "General Catalog Enquiry"}
+                              </span>
+                            </div>
+                            <span className="text-xs font-bold text-[#7A5C5F]">
+                              {new Date(enq.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+                          {parsedItems.length > 0 && (
+                            <div className="mt-2 space-y-1 text-sm font-semibold text-[#3B1C22]">
+                              {parsedItems.map((it, i) => (
+                                <p key={i}>
+                                  • {it.title} ({it.sku}) × {it.quantity}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                          {enq.customerMessage && (
+                            <p className="mt-2 rounded-xl bg-[#FBF3E8] p-3 text-sm text-[#4D2A30]">
+                              <strong>Questions/Wishes:</strong> {enq.customerMessage}
                             </p>
-                          ))}
+                          )}
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#A8864A]/20 pt-2.5 text-xs">
+                            <div className="flex flex-wrap gap-x-3 gap-y-1 font-bold text-[#5F4347]">
+                              {enq.customerName && <span className="text-[#3B1C22]">{enq.customerName}</span>}
+                              {enq.customerPhone && <span>+{enq.customerPhone}</span>}
+                              {enq.customerLocation && <span>• {enq.customerLocation}</span>}
+                              {enq.customerEmail && <span>• {enq.customerEmail}</span>}
+                              {enq.buyingTimeline && (
+                                <span className="text-[#7D602B]">• {enq.buyingTimeline}</span>
+                              )}
+                              {enq.budgetRange && (
+                                <span className="text-[#7B1E3A]">• {enq.budgetRange}</span>
+                              )}
+                            </div>
+                            {linkedCust && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleToggleCustomerBlock(
+                                    linkedCust.id,
+                                    !linkedCust.isBlocked
+                                  )
+                                }
+                                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold ${
+                                  linkedCust.isBlocked
+                                    ? "bg-[#EAF6EE] text-[#187A43]"
+                                    : "bg-[#F3E0D6] text-[#7B1E3A]"
+                                }`}
+                              >
+                                {linkedCust.isBlocked ? "Unblock Buyer" : "Block Buyer"}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        {enq.customerMessage && (
-                          <p className="mt-2 rounded-xl bg-[#FBF3E8] p-3 text-sm text-[#4D2A30]">
-                            <strong>Questions/Wishes:</strong> {enq.customerMessage}
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "customers" && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h1 className="font-serif-tanvi text-4xl font-bold text-[#7B1E3A]">
+                    Verified Buyers &amp; Blocklist
+                  </h1>
+                  <p className="text-sm text-[#7A5C5F]">
+                    Every shopper who verifies via Google or Email OTP appears here. Block troublesome numbers/emails in 1 click.
+                  </p>
+                </div>
+                <input
+                  type="search"
+                  value={customerSearch}
+                  onChange={(e) => setCustomerSearch(e.target.value)}
+                  placeholder="Search name, email, mobile, city..."
+                  className="min-h-[44px] w-full rounded-xl border border-[#A8864A]/45 bg-[#FFFAF3] px-3.5 text-sm sm:w-72"
+                />
+              </div>
+
+              {customers.length === 0 ? (
+                <div className="rounded-2xl border border-[#A8864A]/40 bg-[#FFFAF3] p-10 text-center text-[#7A5C5F]">
+                  No verified buyers signed in yet.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {customers
+                    .filter((c) => {
+                      const q = customerSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        c.email.toLowerCase().includes(q) ||
+                        c.name.toLowerCase().includes(q) ||
+                        c.phone.toLowerCase().includes(q) ||
+                        c.city.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((c) => (
+                      <div
+                        key={c.id}
+                        className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4 shadow-sm ${
+                          c.isBlocked
+                            ? "border-[#7B1E3A]/45 bg-[#F3E0D6]/70"
+                            : "border-[#A8864A]/40 bg-[#FFFAF3]"
+                        }`}
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-serif-tanvi text-2xl font-bold text-[#3B1C22]">
+                              {c.name || "Unnamed Buyer"}
+                            </p>
+                            <span className="rounded-full bg-[#F3E0D6] px-2.5 py-0.5 text-[11px] font-extrabold uppercase text-[#7B1E3A]">
+                              {c.googleSub ? "Google" : "Email OTP"}
+                            </span>
+                            {c.isBlocked && (
+                              <span className="rounded-full bg-[#7B1E3A] px-2.5 py-0.5 text-[11px] font-extrabold uppercase text-white">
+                                Blocked
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm font-semibold text-[#5F4347]">
+                            {c.email}
+                            {c.phone ? ` · +${c.phone}` : " · No mobile saved yet"}
+                            {c.city ? ` · ${c.city}` : ""}
                           </p>
-                        )}
-                        {(enq.customerName || enq.customerLocation) && (
-                          <p className="mt-2 text-xs font-bold text-[#A8864A]">
-                            {enq.customerName} {enq.customerLocation && `• ${enq.customerLocation}`}
+                          <p className="text-xs font-bold text-[#7D602B]">
+                            {c._count.enquiries} enquiries sent · Last active{" "}
+                            {new Date(c.lastLoginAt).toLocaleString()}
+                            {c.buyingTimeline ? ` · ${c.buyingTimeline}` : ""}
+                            {c.budgetRange ? ` · ${c.budgetRange}` : ""}
                           </p>
-                        )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleCustomerBlock(c.id, !c.isBlocked)}
+                          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-extrabold transition ${
+                            c.isBlocked
+                              ? "bg-[#187A43] text-white hover:bg-[#136336]"
+                              : "border border-[#7B1E3A] bg-[#FFFAF3] text-[#7B1E3A] hover:bg-[#7B1E3A] hover:text-white"
+                          }`}
+                        >
+                          {c.isBlocked ? (
+                            <>
+                              <ShieldCheck className="h-4 w-4" />
+                              Unblock Buyer
+                            </>
+                          ) : (
+                            <>
+                              <ShieldBan className="h-4 w-4" />
+                              Block Buyer
+                            </>
+                          )}
+                        </button>
                       </div>
-                    );
-                  })}
+                    ))}
                 </div>
               )}
             </div>
