@@ -145,37 +145,21 @@ export function AdminPortalClient() {
   };
 
   const loadAll = useCallback(async () => {
-    const [sareesRes, colsRes, enqRes, custRes, setRes] = await Promise.all([
-      fetch("/api/sarees"),
-      fetch("/api/collections"),
-      fetch("/api/enquiries"),
-      fetch("/api/admin/customers"),
-      fetch("/api/settings"),
-    ]);
-
-    if (sareesRes.ok) {
-      const d = await sareesRes.json();
-      setSarees(d.sarees || []);
+    const res = await fetch("/api/admin/overview", { cache: "no-store" });
+    if (!res.ok) {
+      showToast("Could not refresh dashboard stats. Please retry.");
+      return;
     }
-    if (colsRes.ok) {
-      const d = await colsRes.json();
-      const cols: CollectionDTO[] = d.collections || [];
-      setCollections(cols);
-      setCollectionId((prev) => prev || cols[0]?.id || "");
+    const d = await res.json();
+    if (Array.isArray(d.sarees)) setSarees(d.sarees);
+    if (Array.isArray(d.collections)) {
+      setCollections(d.collections);
+      setCollectionId((prev) => prev || d.collections[0]?.id || "");
     }
-    if (enqRes.ok) {
-      const d = await enqRes.json();
-      setEnquiries(d.enquiries || []);
-      if (d.stats) setStats(d.stats);
-    }
-    if (custRes.ok) {
-      const d = await custRes.json();
-      setCustomers(d.customers || []);
-    }
-    if (setRes.ok) {
-      const d = await setRes.json();
-      if (d.settings) setSettings(d.settings);
-    }
+    if (Array.isArray(d.enquiries)) setEnquiries(d.enquiries);
+    if (Array.isArray(d.customers)) setCustomers(d.customers);
+    if (d.settings) setSettings(d.settings);
+    if (d.stats) setStats(d.stats);
   }, []);
 
   const handleToggleCustomerBlock = async (custId: string, block: boolean) => {

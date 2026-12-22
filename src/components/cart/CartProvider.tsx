@@ -425,12 +425,10 @@ export function CartProvider({
     }
     setHydrated(true);
 
-    fetch("/api/settings")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.settings) setSettings(data.settings);
-      })
-      .catch(() => {});
+    if (window.location.pathname.startsWith("/admin")) {
+      setAuthReady(true);
+      return;
+    }
 
     fetch("/api/auth/me")
       .then((r) => (r.ok ? r.json() : null))
