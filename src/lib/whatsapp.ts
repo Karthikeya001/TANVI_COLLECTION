@@ -149,7 +149,7 @@ export function buildWhatsAppOrderMessage(params: {
   } = params;
 
   const lines: string[] = [
-    "*NAMASTE TANVI COLLECTIONS — VERIFIED SAREE ENQUIRY*",
+    "*NAMASTE TANVI LOOMS — VERIFIED SAREE ENQUIRY*",
     "",
   ];
 
@@ -181,7 +181,7 @@ export function buildWhatsAppOrderMessage(params: {
 
   appendBuyerBlock(lines, params);
 
-  lines.push("", "_Sent via Tanvi Collections Verified Catalog_");
+  lines.push("", "_Sent via Tanvi Looms Verified Catalog_");
   return lines.join("\n");
 }
 
@@ -204,8 +204,8 @@ export function buildSareeAvailabilityMessage(params: {
     : "";
   const lines = [
     params.soldOut
-      ? "*NAMASTE TANVI COLLECTIONS — RESTOCK / AVAILABILITY ENQUIRY*"
-      : "*NAMASTE TANVI COLLECTIONS — SAREE PRICE & DETAILS ENQUIRY*",
+      ? "*NAMASTE TANVI LOOMS — RESTOCK / AVAILABILITY ENQUIRY*"
+      : "*NAMASTE TANVI LOOMS — SAREE PRICE & DETAILS ENQUIRY*",
     "",
     `Saree: *${params.title}*`,
     `SKU: ${params.sku}`,
@@ -231,7 +231,7 @@ export function buildGeneralWhatsAppMessage(params: {
   customMessage?: string;
 }): string {
   const lines = [
-    "*NAMASTE TANVI COLLECTIONS — VERIFIED CATALOGUE ENQUIRY*",
+    "*NAMASTE TANVI LOOMS — VERIFIED CATALOGUE ENQUIRY*",
     "",
     params.customMessage?.trim()
       ? params.customMessage.trim()

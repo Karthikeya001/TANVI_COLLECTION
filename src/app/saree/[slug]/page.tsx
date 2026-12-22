@@ -38,7 +38,7 @@ export async function generateMetadata({
     title: saree.title,
     description: `${saree.fabric} • ${saree.lengthMeters}m Saree + ${saree.blouseMeters}m Blouse • ${saree.zariWork}`,
     openGraph: {
-      title: `${saree.title} — Tanvi Collections`,
+      title: `${saree.title} — Tanvi Looms`,
       description: `${saree.fabric} • ${saree.lengthMeters}m + ${saree.blouseMeters}m Blouse. Inspect all studio angles and ask price on WhatsApp.`,
       images: frontImg ? [{ url: frontImg }] : undefined,
     },
@@ -132,7 +132,7 @@ export default async function SareeDetailPage({
     color: saree.colorTone || undefined,
     brand: {
       "@type": "Brand",
-      name: "Tanvi Collections",
+      name: "Tanvi Looms",
     },
     image: imageUrls,
     url: `${origin}/saree/${saree.slug}`,

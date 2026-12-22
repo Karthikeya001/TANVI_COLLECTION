@@ -289,14 +289,14 @@ export function SiteLogoReveal() {
       className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-[#f7f2e0] transition-opacity duration-[450ms] ease-[var(--ease-tanvi)] ${
         fading ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
-      aria-label="Tanvi Collections Intro"
+      aria-label="Tanvi Looms Intro"
     >
       <div
         ref={rootRef}
         className="tl"
         id="tl"
         role="img"
-        aria-label="Tanvi Collections - Wear your vibe"
+        aria-label="Tanvi Looms - Wear your vibe"
         onClick={play}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}

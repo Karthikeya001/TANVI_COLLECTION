@@ -95,7 +95,7 @@ export function BrandedQrCard({
       ctx.fillStyle = "#7B1E3A";
       ctx.textAlign = "center";
       ctx.font = "600 54px Georgia, serif";
-      ctx.fillText("Tanvi Collections", 450, 260);
+      ctx.fillText("Tanvi Looms", 450, 260);
 
       ctx.fillStyle = "#A8864A";
       ctx.font = "bold 20px sans-serif";
@@ -154,7 +154,7 @@ export function BrandedQrCard({
       <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#A8864A] bg-[#FBF3E8] p-1 shadow">
         <Image
           src="/images/tanvi-logo.webp"
-          alt="Tanvi Collections"
+          alt="Tanvi Looms"
           width={80}
           height={80}
           sizes="80px"
@@ -163,7 +163,7 @@ export function BrandedQrCard({
       </div>
 
       <h2 className="font-serif-tanvi mt-4 text-3xl font-bold text-[#7B1E3A]">
-        Tanvi Collections
+        Tanvi Looms
       </h2>
       <p className="mt-0.5 text-xs font-extrabold uppercase tracking-[0.22em] text-[#A8864A]">
         Wear Your Vibe
@@ -178,7 +178,7 @@ export function BrandedQrCard({
         {qrDataUrl ? (
           <Image
             src={qrDataUrl}
-            alt="Tanvi Collections QR Code"
+            alt="Tanvi Looms QR Code"
             width={256}
             height={256}
             unoptimized

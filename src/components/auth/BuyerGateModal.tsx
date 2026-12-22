@@ -162,7 +162,7 @@ export function BuyerGateModal() {
           <div className="mt-5 space-y-4">
             <div className="rounded-2xl border border-[#7B1E3A]/35 bg-[#F3E0D6] p-4 text-sm font-semibold text-[#5A0F26]">
               This account ({customer.email}) has been restricted from sending WhatsApp
-              enquiries to Tanvi Collections.
+              enquiries to Tanvi Looms.
             </div>
             <button
               type="button"

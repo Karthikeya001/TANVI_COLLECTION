@@ -137,12 +137,12 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-auto sm:gap-3 sm:px-6 sm:py-3">
           <Link
             href="/collections"
-            aria-label="Tanvi Collections home"
+            aria-label="Tanvi Looms home"
             className="flex min-w-0 items-center gap-2.5 sm:gap-3"
           >
             <Image
               src="/images/tanvi-logo.webp"
-              alt="Tanvi Collections"
+              alt="Tanvi Looms"
               width={48}
               height={48}
               priority
@@ -204,7 +204,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
               aria-label={
                 activeSaree
                   ? `Ask about ${activeSaree.title} on WhatsApp`
-                  : "Chat on WhatsApp with Tanvi Collections"
+                  : "Chat on WhatsApp with Tanvi Looms"
               }
               className="m-tap inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-[#187A43] px-3 text-sm font-bold text-white hover:bg-[#136336] sm:min-h-[42px] sm:px-4"
             >
@@ -224,7 +224,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-3.5">
               <Image
                 src="/images/tanvi-logo.webp"
-                alt="Tanvi Collections"
+                alt="Tanvi Looms"
                 width={56}
                 height={56}
                 loading="lazy"

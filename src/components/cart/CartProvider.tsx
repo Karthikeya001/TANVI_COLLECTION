@@ -132,7 +132,7 @@ export function CartProvider({
   const [activeSaree, setActiveSaree] = useState<ActiveSareeInquiryContext | null>(
     null
   );
-  const [settings, setSettings] = useState<StoreSettingsDTO>(
+  const [settings] = useState<StoreSettingsDTO>(
     initialSettings || DEFAULT_SETTINGS
   );
   const [hydrated, setHydrated] = useState(false);

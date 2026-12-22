@@ -5,7 +5,7 @@ import { QrPosterClient } from "@/components/store/QrPosterClient";
 export const metadata: Metadata = {
   title: "Branded QR Poster",
   description:
-    "Download or print Tanvi Collections boutique QR poster for instant mobile catalog browsing and WhatsApp enquiry.",
+    "Download or print Tanvi Looms boutique QR poster for instant mobile catalog browsing and WhatsApp enquiry.",
 };
 
 export default function QrPosterPage() {

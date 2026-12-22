@@ -8,7 +8,7 @@ export default function NotFoundPage() {
       <div className="mx-auto max-w-xl px-4 py-16 text-center sm:py-24">
         <div className="tanvi-niche rounded-3xl p-8 sm:p-10">
           <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#7D602B]">
-            Tanvi Collections
+            Tanvi Looms
           </p>
           <h1 className="font-serif-tanvi mt-2 text-4xl font-semibold text-[#7B1E3A] sm:text-5xl">
             Saree Not Found

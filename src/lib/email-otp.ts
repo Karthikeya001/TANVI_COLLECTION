@@ -47,19 +47,19 @@ export async function sendOtpVerificationEmail(
   recipientEmail: string,
   code: string
 ): Promise<void> {
-  const subject = `${code} is your Tanvi Collections verification code`;
+  const subject = `${code} is your Tanvi Looms verification code`;
   const text = [
-    "Namaste from Tanvi Collections!",
+    "Namaste from Tanvi Looms!",
     "",
     `Your 6-digit verification code is: ${code}`,
     "",
-    "Enter this code on Tanvi Collections to verify your account, add sarees to your bag, and enquire on WhatsApp.",
+    "Enter this code on Tanvi Looms to verify your account, add sarees to your bag, and enquire on WhatsApp.",
     "This code expires in 10 minutes. If you did not request it, you can ignore this email.",
   ].join("\n");
 
   const html = `
     <div style="font-family: Georgia, serif; background: #fbf3e8; color: #3b1c22; padding: 28px; border-radius: 16px; border: 1px solid #d1ae6e; max-width: 480px; margin: 0 auto;">
-      <p style="font-family: system-ui, sans-serif; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #7d602b; font-weight: 700; margin: 0 0 8px;">Tanvi Collections • Nagaram, Secunderabad</p>
+      <p style="font-family: system-ui, sans-serif; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #7d602b; font-weight: 700; margin: 0 0 8px;">Tanvi Looms • Nagaram, Secunderabad</p>
       <h1 style="margin: 0 0 12px; font-size: 26px; color: #7b1e3a;">Your Verification Code</h1>
       <p style="font-family: system-ui, sans-serif; font-size: 15px; line-height: 1.5; margin: 0 0 20px;">
         Enter this 6-digit code to verify your account for your Saree Bag and WhatsApp enquiry:
@@ -76,7 +76,7 @@ export async function sendOtpVerificationEmail(
   const resendKey = process.env.RESEND_API_KEY?.trim();
   if (resendKey) {
     const from =
-      process.env.EMAIL_FROM?.trim() || "Tanvi Collections <onboarding@resend.dev>";
+      process.env.EMAIL_FROM?.trim() || "Tanvi Looms <onboarding@resend.dev>";
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -106,7 +106,7 @@ export async function sendOtpVerificationEmail(
       auth: { user: gmailUser, pass: gmailPass },
     });
     await transporter.sendMail({
-      from: process.env.EMAIL_FROM?.trim() || `Tanvi Collections <${gmailUser}>`,
+      from: process.env.EMAIL_FROM?.trim() || `Tanvi Looms <${gmailUser}>`,
       to: recipientEmail,
       subject,
       text,
@@ -126,7 +126,7 @@ export async function sendOtpVerificationEmail(
       auth: { user: smtpUser, pass: smtpPass },
     });
     await transporter.sendMail({
-      from: process.env.EMAIL_FROM?.trim() || `Tanvi Collections <${smtpUser}>`,
+      from: process.env.EMAIL_FROM?.trim() || `Tanvi Looms <${smtpUser}>`,
       to: recipientEmail,
       subject,
       text,

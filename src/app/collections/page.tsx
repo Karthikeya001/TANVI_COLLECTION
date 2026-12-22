@@ -10,7 +10,7 @@ export const revalidate = 60;
 export const metadata: Metadata = {
   title: "All Saree Collections",
   description:
-    "Browse curated handloom and silk saree collections from Tanvi Collections and ask pricing directly on WhatsApp.",
+    "Browse curated handloom and silk saree collections from Tanvi Looms and ask pricing directly on WhatsApp.",
 };
 
 export default async function CollectionsPage() {

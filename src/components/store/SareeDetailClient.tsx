@@ -181,7 +181,7 @@ export function SareeDetailClient({
       try {
         await navigator.share({
           title: saree.title,
-          text: `Check out this saree from Tanvi Collections`,
+          text: `Check out this saree from Tanvi Looms`,
           url: shareUrl,
         });
         return;
@@ -274,7 +274,7 @@ export function SareeDetailClient({
           {/* Product Info Block */}
           <div className="rounded-2xl border border-[#A8864A]/40 bg-[#FFFAF3] p-4 shadow-sm sm:p-6">
             <p className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-[#7D602B] sm:text-xs">
-              {saree.collection?.name || "Tanvi Collection"}
+              {saree.collection?.name || "Tanvi Looms"}
             </p>
 
             <h1
@@ -601,7 +601,7 @@ export function SareeDetailClient({
             <div className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold text-[#5F4347]">
               <ShieldCheck className="h-4 w-4 text-[#187A43]" aria-hidden="true" />
               <span>
-                Direct WhatsApp to Tanvi Collections · Authentic boutique pieces
+                Direct WhatsApp to Tanvi Looms · Authentic boutique pieces
               </span>
             </div>
           </div>
@@ -748,7 +748,7 @@ export function SareeDetailClient({
           <div className="mb-4 flex items-baseline justify-between gap-2">
             <div>
               <span className="block text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#7D602B] sm:text-xs">
-                More from Tanvi Collections
+                More from Tanvi Looms
               </span>
               <h2 className="font-serif-tanvi mt-1 text-[22px] font-semibold text-[#7B1E3A] sm:text-3xl">
                 You May Also Like

@@ -5,14 +5,21 @@ let seedPromise: Promise<void> | null = null;
 
 async function runSeed() {
   const existingCount = await prisma.collection.count();
-  const hasBatch2 =
+  const hasBatch3 =
     existingCount > 0
       ? await prisma.saree.findUnique({
-          where: { slug: "mustard-gold-plum-silk" },
+          where: { slug: "lime-pistachio-coin-butti-silk" },
           select: { id: true },
         })
       : null;
-  if (existingCount > 0 && hasBatch2) return;
+  const hasOldBrand =
+    existingCount > 0
+      ? await prisma.storeSettings.findFirst({
+          where: { id: BRAND_DEFAULTS.id, brandName: "Tanvi Collections" },
+          select: { id: true },
+        })
+      : null;
+  if (existingCount > 0 && hasBatch3 && !hasOldBrand) return;
 
   await prisma.storeSettings.upsert({
     where: { id: BRAND_DEFAULTS.id },
@@ -28,6 +35,11 @@ async function runSeed() {
       returnsInfo: BRAND_DEFAULTS.returnsInfo,
       paymentInfo: BRAND_DEFAULTS.paymentInfo,
     },
+  });
+
+  await prisma.storeSettings.updateMany({
+    where: { id: BRAND_DEFAULTS.id, brandName: "Tanvi Collections" },
+    data: { brandName: BRAND_DEFAULTS.brandName },
   });
 
   const collections = [
@@ -417,6 +429,222 @@ async function runSeed() {
         { slot: "PALLU", mediaType: "IMAGE", url: "/sarees/midnight-navy-checked-peacock-silk/pallu.webp", label: "Open Pallu", sortOrder: 3 },
         { slot: "PLEATS", mediaType: "IMAGE", url: "/sarees/midnight-navy-checked-peacock-silk/pleats.webp", label: "Waist Pleats", sortOrder: 4 },
         { slot: "STAND", mediaType: "IMAGE", url: "/sarees/midnight-navy-checked-peacock-silk/stand.webp", label: "Wooden Stand", sortOrder: 5 },
+      ],
+    },
+    {
+      slug: "midnight-cobalt-floral-brocade-silk",
+      sku: "TC-NBL-14",
+      title: "Midnight Cobalt Floral Silk Saree",
+      collectionId: colMap["royal-brocade-wine-silks"],
+      fabric: "Rich Jacquard Floral Brocade Silk",
+      zariWork: "All-Over Floral Vine Brocade & Woven Silver-Gold Border",
+      colorTone: "Midnight Cobalt Blue & Antique Silver-Rose",
+      weightGrams: 690,
+      careInstructions: "Dry Clean Only • Store in muslin cloth",
+      lengthMeters: 5.5,
+      widthMeters: 1.1,
+      blouseMeters: 0.9,
+      blouseNote: "Matching midnight cobalt silk blouse piece with zari border included",
+      description:
+        "Deep midnight-cobalt silk saree woven with intricate antique floral vine brocade across the body. Framed by a finely detailed silver-gold brocade border, grand woven pallu, and hand-tied blue tassels.",
+      inStock: true,
+      stockQty: 1,
+      isFeatured: true,
+      media: [
+        { slot: "FRONT", mediaType: "IMAGE", url: "/sarees/midnight-cobalt-floral-brocade-silk/front.webp", label: "Front Drape", sortOrder: 1 },
+        { slot: "BACK", mediaType: "IMAGE", url: "/sarees/midnight-cobalt-floral-brocade-silk/back.webp", label: "Back & Blouse", sortOrder: 2 },
+        { slot: "PALLU", mediaType: "IMAGE", url: "/sarees/midnight-cobalt-floral-brocade-silk/pallu.webp", label: "Open Pallu", sortOrder: 3 },
+        { slot: "PLEATS", mediaType: "IMAGE", url: "/sarees/midnight-cobalt-floral-brocade-silk/pleats.webp", label: "Waist Pleats", sortOrder: 4 },
+        { slot: "STAND", mediaType: "IMAGE", url: "/sarees/midnight-cobalt-floral-brocade-silk/stand.webp", label: "Wooden Stand", sortOrder: 5 },
+      ],
+    },
+    {
+      slug: "espresso-brown-rose-gold-silk",
+      sku: "TC-BRN-15",
+      title: "Espresso Brown Floral Silk Saree",
+      collectionId: colMap["royal-brocade-wine-silks"],
+      fabric: "Rich Jacquard Floral Brocade Silk",
+      zariWork: "Antique Rose-Gold Floral Jaal & Luminous Tissue Zari Border",
+      colorTone: "Espresso Cocoa Brown & Rose Gold",
+      weightGrams: 695,
+      careInstructions: "Dry Clean Only • Store in muslin cloth",
+      lengthMeters: 5.5,
+      widthMeters: 1.1,
+      blouseMeters: 0.9,
+      blouseNote: "Matching espresso brown silk blouse piece with rose-gold border included",
+      description:
+        "Lustrous espresso-brown silk saree enriched with an all-over antique rose-gold floral jaal weave. Finished with a luminous tissue-zari border, sweeping rose-gold pallu, and hand-knotted tassels.",
+      inStock: true,
+      stockQty: 1,
+      isFeatured: true,
+      media: [
+        { slot: "FRONT", mediaType: "IMAGE", url: "/sarees/espresso-brown-rose-gold-silk/front.webp", label: "Front Drape", sortOrder: 1 },
+        { slot: "BACK", mediaType: "IMAGE", url: "/sarees/espresso-brown-rose-gold-silk/back.webp", label: "Back & Blouse", sortOrder: 2 },
+        { slot: "PALLU", mediaType: "IMAGE", url: "/sarees/espresso-brown-rose-gold-silk/pallu.webp", label: "Open Pallu", sortOrder: 3 },
+        { slot: "PLEATS", mediaType: "IMAGE", url: "/sarees/espresso-brown-rose-gold-silk/pleats.webp", label: "Waist Pleats", sortOrder: 4 },
+        { slot: "STAND", mediaType: "IMAGE", url: "/sarees/espresso-brown-rose-gold-silk/stand.webp", label: "Wooden Stand", sortOrder: 5 },
+      ],
+    },
+    {
+      slug: "deep-jamun-rose-zari-silk",
+      sku: "TC-JMN-16",
+      title: "Deep Jamun Floral Brocade Silk Saree",
+      collectionId: colMap["royal-brocade-wine-silks"],
+      fabric: "Rich Jacquard Floral Brocade Silk",
+      zariWork: "All-Over Floral Brocade, Rose-Gold Zari Border & Meenakari Dots",
+      colorTone: "Deep Jamun Plum & Blush Rose Gold",
+      weightGrams: 690,
+      careInstructions: "Dry Clean Only • Store in muslin cloth",
+      lengthMeters: 5.5,
+      widthMeters: 1.1,
+      blouseMeters: 0.9,
+      blouseNote: "Matching jamun purple silk blouse piece with zari border included",
+      description:
+        "Regal jamun-purple silk saree woven with rich all-over floral brocade and subtle crimson meenakari highlights along a gleaming blush rose-gold border and pallu.",
+      inStock: true,
+      stockQty: 1,
+      isFeatured: true,
+      media: [
+        { slot: "FRONT", mediaType: "IMAGE", url: "/sarees/deep-jamun-rose-zari-silk/front.webp", label: "Front Drape", sortOrder: 1 },
+        { slot: "BACK", mediaType: "IMAGE", url: "/sarees/deep-jamun-rose-zari-silk/back.webp", label: "Back & Blouse", sortOrder: 2 },
+        { slot: "PALLU", mediaType: "IMAGE", url: "/sarees/deep-jamun-rose-zari-silk/pallu.webp", label: "Open Pallu", sortOrder: 3 },
+        { slot: "PLEATS", mediaType: "IMAGE", url: "/sarees/deep-jamun-rose-zari-silk/pleats.webp", label: "Waist Pleats", sortOrder: 4 },
+        { slot: "STAND", mediaType: "IMAGE", url: "/sarees/deep-jamun-rose-zari-silk/stand.webp", label: "Wooden Stand", sortOrder: 5 },
+      ],
+    },
+    {
+      slug: "charcoal-black-antique-gold-silk",
+      sku: "TC-BLK-17",
+      title: "Charcoal Black & Antique Gold Silk Saree",
+      collectionId: colMap["kanjivaram-heritage-silks"],
+      fabric: "Self-Jacquard Soft Heritage Silk",
+      zariWork: "Wide Antique Gold Floral Brocade Border & Tasselled Pallu",
+      colorTone: "Charcoal Onyx Black & Antique Gold",
+      weightGrams: 675,
+      careInstructions: "Dry Clean Only • Store in muslin cloth",
+      lengthMeters: 5.5,
+      widthMeters: 1.1,
+      blouseMeters: 0.9,
+      blouseNote: "Matching charcoal black silk blouse piece with antique gold border included",
+      description:
+        "Sophisticated charcoal-black silk saree with subtle tonal self-jacquard texture across the body, elevated by a bold antique-gold floral zari border, luminous pallu, and hand-tied tassels.",
+      inStock: true,
+      stockQty: 1,
+      isFeatured: true,
+      media: [
+        { slot: "FRONT", mediaType: "IMAGE", url: "/sarees/charcoal-black-antique-gold-silk/front.webp", label: "Front Drape", sortOrder: 1 },
+        { slot: "BACK", mediaType: "IMAGE", url: "/sarees/charcoal-black-antique-gold-silk/back.webp", label: "Back & Blouse", sortOrder: 2 },
+        { slot: "PALLU", mediaType: "IMAGE", url: "/sarees/charcoal-black-antique-gold-silk/pallu.webp", label: "Open Pallu", sortOrder: 3 },
+        { slot: "PLEATS", mediaType: "IMAGE", url: "/sarees/charcoal-black-antique-gold-silk/pleats.webp", label: "Waist Pleats", sortOrder: 4 },
+        { slot: "STAND", mediaType: "IMAGE", url: "/sarees/charcoal-black-antique-gold-silk/stand.webp", label: "Wooden Stand", sortOrder: 5 },
+      ],
+    },
+    {
+      slug: "vermilion-red-checked-gold-silk",
+      sku: "TC-VRM-18",
+      title: "Vermilion Red Checked Gold Silk Saree",
+      collectionId: colMap["checked-peacock-silks"],
+      fabric: "Handloom-Feel Fine Checked Silk",
+      zariWork: "All-Over Gold Tissue Checks & Grand Peacock-Paisley Zari Border",
+      colorTone: "Vermilion Sindoor Red & Warm Gold",
+      weightGrams: 650,
+      careInstructions: "Dry Clean Only",
+      lengthMeters: 5.5,
+      widthMeters: 1.1,
+      blouseMeters: 0.9,
+      blouseNote: "Matching vermilion red silk blouse piece with broad gold border included",
+      description:
+        "Radiant sindoor-red silk saree woven with crisp fine gold checks across the drape and finished with a broad heritage gold border of paisley and floral motifs plus a rich woven pallu.",
+      inStock: true,
+      stockQty: 1,
+      isFeatured: true,
+      media: [
+        { slot: "FRONT", mediaType: "IMAGE", url: "/sarees/vermilion-red-checked-gold-silk/front.webp", label: "Front Drape", sortOrder: 1 },
+        { slot: "BACK", mediaType: "IMAGE", url: "/sarees/vermilion-red-checked-gold-silk/back.webp", label: "Back & Blouse", sortOrder: 2 },
+        { slot: "PALLU", mediaType: "IMAGE", url: "/sarees/vermilion-red-checked-gold-silk/pallu.webp", label: "Open Pallu", sortOrder: 3 },
+        { slot: "PLEATS", mediaType: "IMAGE", url: "/sarees/vermilion-red-checked-gold-silk/pleats.webp", label: "Waist Pleats", sortOrder: 4 },
+        { slot: "STAND", mediaType: "IMAGE", url: "/sarees/vermilion-red-checked-gold-silk/stand.webp", label: "Wooden Stand", sortOrder: 5 },
+      ],
+    },
+    {
+      slug: "peacock-teal-sequin-linen-silk",
+      sku: "TC-TEL-19",
+      title: "Peacock Teal Handloom Silk Saree",
+      collectionId: colMap["kota-light-festive"],
+      fabric: "Featherlight Tissue-Linen Silk Blend",
+      zariWork: "Scattered Gold Coin Buttis & Cobalt Hand-Knotted Tassels",
+      colorTone: "Peacock Teal & Royal Cobalt Blue",
+      weightGrams: 460,
+      careInstructions: "Dry Clean Recommended",
+      lengthMeters: 5.5,
+      widthMeters: 1.1,
+      blouseMeters: 0.85,
+      blouseNote: "Contrast royal blue silk blouse piece with subtle zari edging included",
+      description:
+        "Breezy peacock-teal dual-tone silk saree dotted with crisp gold coin buttis and finished with cobalt-blue hand-knotted tassels—effortlessly light for daytime poojas, mehendi, and festive gatherings.",
+      inStock: true,
+      stockQty: 1,
+      isFeatured: true,
+      media: [
+        { slot: "FRONT", mediaType: "IMAGE", url: "/sarees/peacock-teal-sequin-linen-silk/front.webp", label: "Front Drape", sortOrder: 1 },
+        { slot: "BACK", mediaType: "IMAGE", url: "/sarees/peacock-teal-sequin-linen-silk/back.webp", label: "Back & Blouse", sortOrder: 2 },
+        { slot: "PALLU", mediaType: "IMAGE", url: "/sarees/peacock-teal-sequin-linen-silk/pallu.webp", label: "Open Pallu", sortOrder: 3 },
+        { slot: "PLEATS", mediaType: "IMAGE", url: "/sarees/peacock-teal-sequin-linen-silk/pleats.webp", label: "Waist Pleats", sortOrder: 4 },
+        { slot: "STAND", mediaType: "IMAGE", url: "/sarees/peacock-teal-sequin-linen-silk/stand.webp", label: "Wooden Stand", sortOrder: 5 },
+      ],
+    },
+    {
+      slug: "burgundy-garnet-coin-butti-silk",
+      sku: "TC-GRT-20",
+      title: "Garnet Maroon Coin-Butti Silk Saree",
+      collectionId: colMap["kota-light-festive"],
+      fabric: "Featherlight Tissue-Linen Silk Blend",
+      zariWork: "Scattered Gold Coin Buttis, Soft Zari Edge & Black Tassels",
+      colorTone: "Deep Garnet Maroon & Black Tassels",
+      weightGrams: 465,
+      careInstructions: "Dry Clean Recommended",
+      lengthMeters: 5.5,
+      widthMeters: 1.1,
+      blouseMeters: 0.85,
+      blouseNote: "Matching garnet maroon silk blouse piece with subtle zari sleeve border",
+      description:
+        "Rich garnet-maroon lightweight silk saree with a luminous copper sheen, scattered gold coin buttis, minimal gold border edging, and dramatic black hand-knotted tassels.",
+      inStock: true,
+      stockQty: 1,
+      isFeatured: true,
+      media: [
+        { slot: "FRONT", mediaType: "IMAGE", url: "/sarees/burgundy-garnet-coin-butti-silk/front.webp", label: "Front Drape", sortOrder: 1 },
+        { slot: "BACK", mediaType: "IMAGE", url: "/sarees/burgundy-garnet-coin-butti-silk/back.webp", label: "Back & Blouse", sortOrder: 2 },
+        { slot: "PALLU", mediaType: "IMAGE", url: "/sarees/burgundy-garnet-coin-butti-silk/pallu.webp", label: "Open Pallu", sortOrder: 3 },
+        { slot: "PLEATS", mediaType: "IMAGE", url: "/sarees/burgundy-garnet-coin-butti-silk/pleats.webp", label: "Waist Pleats", sortOrder: 4 },
+        { slot: "STAND", mediaType: "IMAGE", url: "/sarees/burgundy-garnet-coin-butti-silk/stand.webp", label: "Wooden Stand", sortOrder: 5 },
+      ],
+    },
+    {
+      slug: "lime-pistachio-coin-butti-silk",
+      sku: "TC-PST-21",
+      title: "Pistachio Green Coin-Butti Silk Saree",
+      collectionId: colMap["kota-light-festive"],
+      fabric: "Featherlight Tissue-Linen Silk Blend",
+      zariWork: "Scattered Gold Coin Buttis, Soft Gold Selvedge & Mint Tassels",
+      colorTone: "Lime Pistachio Green & Soft Gold",
+      weightGrams: 460,
+      careInstructions: "Dry Clean Recommended",
+      lengthMeters: 5.5,
+      widthMeters: 1.1,
+      blouseMeters: 0.85,
+      blouseNote: "Mint-pistachio silk blouse piece with soft gold border included",
+      description:
+        "Fresh lime-pistachio lightweight silk saree woven with dainty gold coin buttis, a sleek gold zari selvedge, and pastel mint tassels—made for haldi ceremonies and sunlit celebrations.",
+      inStock: true,
+      stockQty: 1,
+      isFeatured: true,
+      media: [
+        { slot: "FRONT", mediaType: "IMAGE", url: "/sarees/lime-pistachio-coin-butti-silk/front.webp", label: "Front Drape", sortOrder: 1 },
+        { slot: "BACK", mediaType: "IMAGE", url: "/sarees/lime-pistachio-coin-butti-silk/back.webp", label: "Back & Blouse", sortOrder: 2 },
+        { slot: "PALLU", mediaType: "IMAGE", url: "/sarees/lime-pistachio-coin-butti-silk/pallu.webp", label: "Open Pallu", sortOrder: 3 },
+        { slot: "PLEATS", mediaType: "IMAGE", url: "/sarees/lime-pistachio-coin-butti-silk/pleats.webp", label: "Waist Pleats", sortOrder: 4 },
+        { slot: "STAND", mediaType: "IMAGE", url: "/sarees/lime-pistachio-coin-butti-silk/stand.webp", label: "Wooden Stand", sortOrder: 5 },
       ],
     },
   ];

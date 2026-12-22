@@ -25,11 +25,11 @@ const mulish = Mulish({
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteOrigin()),
   title: {
-    default: "Tanvi Collections — Saree QR Catalog & 1-Click WhatsApp",
-    template: "%s — Tanvi Collections",
+    default: "Tanvi Looms — Saree QR Catalog & 1-Click WhatsApp",
+    template: "%s — Tanvi Looms",
   },
   description:
-    "Explore Tanvi Collections sarees with multi-angle studio photos, full measurements, and 1-click price & availability enquiry on WhatsApp.",
+    "Explore Tanvi Looms sarees with multi-angle studio photos, full measurements, and 1-click price & availability enquiry on WhatsApp.",
 };
 
 export const viewport: Viewport = {

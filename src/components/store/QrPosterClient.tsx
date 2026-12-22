@@ -16,7 +16,7 @@ export function QrPosterClient() {
             Boutique Counter &amp; Shareable Poster
           </p>
           <h1 className="font-serif-tanvi mt-1 text-4xl font-semibold text-[#7B1E3A] sm:text-5xl">
-            Branded Tanvi QR Poster
+            Branded Tanvi Looms QR Poster
           </h1>
           <p className="mx-auto mt-2 max-w-xl text-base text-[#5F4347]">
             Print this card for your boutique counter or share it on WhatsApp Status. Customers scan and explore every saree angle immediately.

@@ -13,7 +13,7 @@ export default function GlobalError({
     <div className="flex min-h-screen items-center justify-center bg-[#FBF3E8] px-4 py-16 text-center text-[#3B1C22]">
       <div className="tanvi-niche max-w-md rounded-3xl p-8">
         <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#7D602B]">
-          Tanvi Collections
+          Tanvi Looms
         </p>
         <h1 className="font-serif-tanvi mt-2 text-3xl font-semibold text-[#7B1E3A]">
           Something went wrong

@@ -17,7 +17,7 @@ export default async function HomePage() {
 
   return (
     <StoreShell>
-      <Suspense fallback={<div className="p-10 text-center">Loading Tanvi Collections...</div>}>
+      <Suspense fallback={<div className="p-10 text-center">Loading Tanvi Looms...</div>}>
         <StoreCatalogClient
           initialCollections={collections}
           initialSarees={sarees}

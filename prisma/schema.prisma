@@ -9,7 +9,7 @@ datasource db {
 
 model StoreSettings {
   id                String   @id @default("default")
-  brandName         String   @default("Tanvi Collections")
+  brandName         String   @default("Tanvi Looms")
   tagline           String   @default("Wear your vibe.")
   whatsappNumber    String   @default("916281827326")
   adminPasswordHash String?

@@ -494,7 +494,7 @@ export function AdminPortalClient() {
         >
           <Image
             src="/images/tanvi-logo.webp"
-            alt="Tanvi Collections"
+            alt="Tanvi Looms"
             width={80}
             height={80}
             className="mx-auto h-20 w-20 rounded-full border-2 border-[#A8864A] object-cover shadow"

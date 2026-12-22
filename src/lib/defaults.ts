@@ -1,6 +1,6 @@
 export const BRAND_DEFAULTS = {
   id: "default",
-  brandName: "Tanvi Collections",
+  brandName: "Tanvi Looms",
   tagline: "Wear your vibe.",
   boutiqueCity: "Nagaram, Secunderabad",
   instagramUrl: "https://www.instagram.com/tanvi.__collections/",
