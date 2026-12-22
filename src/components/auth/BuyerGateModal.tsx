@@ -4,9 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   ExternalLink,
-  Lock,
   LogOut,
-  Mail,
   MessageCircle,
   ShieldCheck,
   UserCheck,
@@ -40,15 +38,6 @@ export function BuyerGateModal() {
     onClose: closeBuyerGate,
   });
 
-  // Email OTP state
-  const [emailInput, setEmailInput] = useState("");
-  const [otpSentTo, setOtpSentTo] = useState("");
-  const [otpCode, setOtpCode] = useState("");
-  const [websiteTrap, setWebsiteTrap] = useState("");
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authMsg, setAuthMsg] = useState("");
-  const [authErr, setAuthErr] = useState("");
-
   // Serious buyer profile state
   const [nameInput, setNameInput] = useState("");
   const [phoneInput, setPhoneInput] = useState("");
@@ -60,8 +49,6 @@ export function BuyerGateModal() {
 
   useEffect(() => {
     if (!gateModalOpen) return;
-    setAuthErr("");
-    setAuthMsg("");
     setProfileErr("");
     if (customer) {
       setNameInput(customer.name || "");
@@ -91,59 +78,6 @@ export function BuyerGateModal() {
     }
     const next = window.location.pathname + window.location.search;
     window.location.href = `/api/auth/google?next=${encodeURIComponent(next)}`;
-  };
-
-  const handleRequestOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthErr("");
-    setAuthMsg("");
-    setAuthLoading(true);
-    try {
-      const res = await fetch("/api/auth/otp/request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: emailInput.trim(), website: websiteTrap }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setAuthErr(data?.error || "Could not send verification code.");
-      } else {
-        setOtpSentTo(emailInput.trim().toLowerCase());
-        setAuthMsg(data?.message || "6-digit code sent to your email.");
-      }
-    } catch {
-      setAuthErr("Network error while sending code.");
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthErr("");
-    setAuthLoading(true);
-    try {
-      const res = await fetch("/api/auth/otp/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: otpSentTo || emailInput.trim(),
-          code: otpCode.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.customer) {
-        setAuthErr(data?.error || "Invalid or expired verification code.");
-      } else {
-        setVerifiedCustomer(data.customer);
-        setOtpCode("");
-        await resumePendingAfterAuth(data.customer);
-      }
-    } catch {
-      setAuthErr("Network error while verifying code.");
-    } finally {
-      setAuthLoading(false);
-    }
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -285,140 +219,47 @@ export function BuyerGateModal() {
           </div>
         )}
 
-        {/* STATE 3: Login / Verify (Google or Email 6-Digit OTP) */}
+        {/* STATE 3: 1-Tap Google Sign-In Only */}
         {!customer && !lastEnquiryResult && (
           <div className="mt-4 space-y-4">
             <p className="text-sm leading-relaxed text-[#5F4347]">
-              Browsing is completely open. Verify once to keep spam away from our boutique WhatsApp — you stay signed in for 30 days.
+              Browsing is completely open. Sign in with 1 tap using Google to add sarees to your bag or chat on WhatsApp — zero OTP waiting, and you stay signed in for 30 days.
             </p>
 
-            {authErr && (
-              <div className="rounded-xl border border-[#7B1E3A]/35 bg-[#F3E0D6] px-3.5 py-2.5 text-xs font-bold text-[#5A0F26]">
-                {authErr}
-              </div>
-            )}
-            {authMsg && (
-              <div className="rounded-xl border border-[#187A43]/35 bg-[#EAF6EE] px-3.5 py-2.5 text-xs font-bold text-[#145A32]">
-                {authMsg}
-              </div>
-            )}
-
-            {authProviders.google && (
+            {authProviders.google ? (
               <button
                 type="button"
                 onClick={startGoogleSignIn}
-                className="m-tap flex min-h-[48px] w-full items-center justify-center gap-3 rounded-full border border-[#A8864A]/60 bg-[#FFFAF3] px-4 text-sm font-extrabold text-[#3B1C22] shadow-sm hover:border-[#7B1E3A] hover:bg-[#F3E0D6]"
+                className="m-tap flex min-h-[52px] w-full items-center justify-center gap-3 rounded-full border-2 border-[#A8864A]/65 bg-white px-5 text-base font-extrabold text-[#3B1C22] shadow-sm hover:border-[#7B1E3A] hover:bg-[#FFFAF3]"
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs font-black text-[#7B1E3A] shadow-xs">
-                  G
-                </span>
-                <span>Continue with Google (1-Tap)</span>
-              </button>
-            )}
-
-            {authProviders.google && authProviders.emailOtp && (
-              <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-[#7D602B]">
-                <span className="h-px flex-1 bg-[#A8864A]/30" />
-                <span>or verify by email</span>
-                <span className="h-px flex-1 bg-[#A8864A]/30" />
-              </div>
-            )}
-
-            {authProviders.emailOtp ? (
-              !otpSentTo ? (
-                <form onSubmit={handleRequestOtp} className="space-y-3">
-                  {/* Honeypot field */}
-                  <input
-                    type="text"
-                    name="website"
-                    tabIndex={-1}
-                    autoComplete="off"
-                    value={websiteTrap}
-                    onChange={(e) => setWebsiteTrap(e.target.value)}
-                    className="hidden"
-                    aria-hidden="true"
+                <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#EA4335"
+                    d="M12 5.04c1.64 0 3.12.56 4.28 1.67l3.2-3.2C17.53 1.7 14.96.6 12 .6 7.36.6 3.37 3.26 1.44 7.13l3.73 2.9C6.06 7.2 8.79 5.04 12 5.04z"
                   />
-                  <div>
-                    <label
-                      htmlFor="tanvi-verify-email"
-                      className="mb-1 block text-xs font-extrabold uppercase tracking-wider text-[#5F4347]"
-                    >
-                      Your Email Address
-                    </label>
-                    <input
-                      id="tanvi-verify-email"
-                      type="email"
-                      required
-                      value={emailInput}
-                      onChange={(e) => setEmailInput(e.target.value)}
-                      placeholder="name@example.com"
-                      className="min-h-[48px] w-full rounded-xl border border-[#A8864A]/50 bg-[#FFFAF3] px-3.5 text-base text-[#3B1C22] placeholder:text-[#5F4347]/65 focus:border-[#7B1E3A] focus:outline-none"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={authLoading}
-                    className="m-tap flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#7B1E3A] px-5 text-sm font-extrabold text-[#FBF3E8] hover:bg-[#5A0F26] disabled:opacity-60"
-                  >
-                    <Mail className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      {authLoading ? "Sending 6-Digit Code..." : "Send 6-Digit Email Code"}
-                    </span>
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleVerifyOtp} className="space-y-3">
-                  <p className="text-xs font-semibold text-[#5F4347]">
-                    Sent to <strong className="text-[#3B1C22]">{otpSentTo}</strong>{" "}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpSentTo("");
-                        setOtpCode("");
-                        setAuthMsg("");
-                      }}
-                      className="ml-1 font-bold text-[#7B1E3A] underline"
-                    >
-                      Change
-                    </button>
-                  </p>
-                  <div>
-                    <label
-                      htmlFor="tanvi-otp-code"
-                      className="mb-1 block text-xs font-extrabold uppercase tracking-wider text-[#5F4347]"
-                    >
-                      Enter 6-Digit Code
-                    </label>
-                    <input
-                      id="tanvi-otp-code"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      pattern="\d{6}"
-                      maxLength={6}
-                      required
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      placeholder="123456"
-                      className="min-h-[50px] w-full rounded-xl border border-[#A8864A]/50 bg-[#FFFAF3] px-3.5 text-center text-xl font-extrabold tracking-[0.35em] tabular-nums text-[#7B1E3A] focus:border-[#7B1E3A] focus:outline-none"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={authLoading || otpCode.length < 6}
-                    className="m-tap flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#7B1E3A] px-5 text-sm font-extrabold text-[#FBF3E8] hover:bg-[#5A0F26] disabled:opacity-60"
-                  >
-                    <Lock className="h-4 w-4" aria-hidden="true" />
-                    <span>{authLoading ? "Verifying..." : "Verify & Continue"}</span>
-                  </button>
-                </form>
-              )
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.74-2.4 3.58l3.72 2.89c2.17-2 3.7-4.95 3.7-8.71z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.17 14.97a6.94 6.94 0 0 1 0-4.94L1.44 7.13a11.4 11.4 0 0 0 0 10.74l3.73-2.9z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 23.4c3.24 0 5.96-1.07 7.95-2.91l-3.72-2.89c-1.07.72-2.44 1.15-4.23 1.15-3.21 0-5.94-2.16-6.91-5.06l-3.73 2.9C3.37 20.74 7.36 23.4 12 23.4z"
+                  />
+                </svg>
+                <span>Continue with Google</span>
+              </button>
             ) : (
-              !authProviders.google && (
-                <div className="rounded-2xl border border-[#A8864A]/40 bg-[#FFFAF3] p-4 text-sm text-[#5F4347]">
-                  Customer verification is being activated by Tanvi Collections. Please check back shortly.
-                </div>
-              )
+              <div className="rounded-2xl border border-[#A8864A]/45 bg-[#FFFAF3] p-4 text-sm text-[#5F4347]">
+                Google 1-Tap Sign-In is almost ready. The boutique owner needs to add{" "}
+                <code className="font-mono text-xs font-bold text-[#7B1E3A]">GOOGLE_CLIENT_ID</code>{" "}
+                and{" "}
+                <code className="font-mono text-xs font-bold text-[#7B1E3A]">GOOGLE_CLIENT_SECRET</code>{" "}
+                in Vercel Environment Variables.
+              </div>
             )}
           </div>
         )}
